@@ -243,7 +243,7 @@ const LANG = {
   ui: {
    hello: "Coucou ! Moi c'est Pompon. Choisis une voix sur le haut-parleur, puis GO !",
    listen: "Écoute bien… puis tape les lettres et ENTRÉE.",
-   mic: "Micro allumé ! Dis les lettres une par une, je vérifie tout seul. Pour un accent, dis par exemple « a accent circonflexe » ou « c cédille ».",
+   mic: "Micro allumé (en essai, il peut se tromper : le clavier reste le plus sûr). Dis les lettres une par une. Pour un accent, dis par exemple « a accent circonflexe » ou « c cédille ».",
    micNo: "Le micro marche dans Chrome, Edge ou Safari. Tu peux taper !",
    micBusy: "Lettres reçues ! Appuie sur ENTRÉE quand c'est fini.",
    good: ["Youpi ! C'est parfait !", "Trop fort !", "Bravo, tu es un champion !", "Génial ! On continue ?", "Wouah, quel talent !"],
@@ -619,7 +619,6 @@ function makeNative(){
 function attachEngine(d){
  d.onPartial(({text}) => {
   if (!text) { partial = ""; preview(); return; }
-  console.log("[epelix] partiel", JSON.stringify(text), "→", parseLetters(clean(text, phraseTainted), remaining()), "| mot", word()?.[0], "| tapé", st.typed);
   if (!partial) { phraseTainted = speaking() || st.mode !== "play"; phraseT0 = performance.now(); phraseEng = d; }
   partial = text;
   if (st.mode !== "play" || speaking()) return;
@@ -627,7 +626,6 @@ function attachEngine(d){
  });
  d.onFinal(({text}) => {
   const tainted = phraseTainted; partial = ""; phraseTainted = false; phraseEnd = performance.now();
-  console.log("[epelix] final", JSON.stringify(text), "→", parseLetters(clean(text, tainted), remaining()), "| mot", word()?.[0], "| tapé", st.typed, "| mode", st.mode, speaking() ? "(machine parle)" : "");
   if (dropFinal) { dropFinal = false; return; }
   if (st.mode !== "play" || speaking()) return;
   addHeard(text, tainted);
