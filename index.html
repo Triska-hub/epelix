@@ -619,6 +619,7 @@ function makeNative(){
 function attachEngine(d){
  d.onPartial(({text}) => {
   if (!text) { partial = ""; preview(); return; }
+  console.log("[epelix] partiel", JSON.stringify(text), "→", parseLetters(clean(text, phraseTainted), remaining()), "| mot", word()?.[0], "| tapé", st.typed);
   if (!partial) { phraseTainted = speaking() || st.mode !== "play"; phraseT0 = performance.now(); phraseEng = d; }
   partial = text;
   if (st.mode !== "play" || speaking()) return;
@@ -626,6 +627,7 @@ function attachEngine(d){
  });
  d.onFinal(({text}) => {
   const tainted = phraseTainted; partial = ""; phraseTainted = false; phraseEnd = performance.now();
+  console.log("[epelix] final", JSON.stringify(text), "→", parseLetters(clean(text, tainted), remaining()), "| mot", word()?.[0], "| tapé", st.typed, "| mode", st.mode, speaking() ? "(machine parle)" : "");
   if (dropFinal) { dropFinal = false; return; }
   if (st.mode !== "play" || speaking()) return;
   addHeard(text, tainted);
