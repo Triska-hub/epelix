@@ -693,6 +693,12 @@ function segLetters(s, want){
  let r = null; for (let n = 0; n <= MAXL; n++) { const b = best[N][n]; if (b && (!r || b.c < r.c)) r = b; }
  return r ? r.l : "";
 }
+/* Un « mot » court entendu (am, im, lu…) : soit des sons de lettres, soit les lettres collées. On garde ce qui colle le mieux au mot attendu. */
+function pickToken(t, w){
+ const p = phon(t), A = p && p.length < 5 ? segLetters(p, w) : "", B = /^[a-z]{2,4}$/.test(t) ? t : "";
+ const sc = x => { let k = 0; while (k < x.length && x[k] === w[k]) k++; return k; };
+ return B && (!A || sc(B) > sc(A)) ? B : A;
+}
 const STRIPA = c => c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function parseLetters(text, want = ""){
  let t0 = " " + text.replace(/[’`]/g, "'") + " ";
@@ -719,7 +725,7 @@ function parseLetters(text, want = ""){
   if (t === "apostrophe" || t === "tiret" || t === "trait") { flush(); out += t === "apostrophe" ? "'" : "-"; continue; }
   if (L.heard[t] && L.heard[t].length === 1 && LKEYS[L.heard[t]]) seg.push(LKEYS[L.heard[t]][0]);
   else if (/^[a-z]$/.test(t)) seg.push(LKEYS[t][0]);
-  else { const p = phon(t); if (p && p.length < 5) seg.push(p); }
+  else { flush(); out += pickToken(t, wantPlain.slice(out.length)); }
  }
  flush();
  /* accents oubliés à l'oral : si le mot attendu a un accent à cette place et que l'enfant a dit la lettre sans accent, on garde la lettre simple (l'enfant devra l'ajouter) */
@@ -734,9 +740,17 @@ function mask(text){
   return w.length >= 2 && k.length >= 2 && (k === w || (k.length >= 3 && w.includes(k) && k.length >= w.length - 2)) ? "•".repeat(Math.min(6, k.length)) : tk; }).join(" ");
  return out;
 }
-let saidWord = false, wholeOK = null, phraseT0 = 0, phraseEnd = 0, phraseEng = null;
+let saidWord = false, wholeHit = false, wholeOK = null, phraseT0 = 0, phraseEnd = 0, phraseEng = null;
 /* Le micro écrit parfois le mot entier quand on épelle vite. On l'accepte si la phrase a duré assez longtemps pour
    avoir épelé chaque lettre (~0,17 s par lettre), ou si le micro ne donne pas d'horaire fiable (dictée par paquets). */
+/* distance d'édition avec inversion de deux lettres (« ikwi » ≈ « kiwi ») */
+function dl(a, b){
+ const d = Array.from({length:a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+ for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+  d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1); }
+ return d[a.length][b.length];
+}
 function spelledLongEnough(w){
  if (phraseEng !== nat || !phraseT0) return true;
  const end = partial ? performance.now() : (phraseEnd || performance.now());
@@ -745,10 +759,16 @@ function spelledLongEnough(w){
 function clean(text, tainted){
  const w = bare(norm(word()?.[0] || "")).replace(/[^a-z]/g, "");
  saidWord = false;
- if (w.length >= 3) text = text.split(/\s+/).filter(tk => { const k = bare(tk.toLowerCase()).replace(/[^a-z]/g, "");
-  if (k === w && !/^[A-Z]{2,}[.!?,]*$/.test(tk)) {
-   if (spelledLongEnough(w)) { wholeOK = [...bare(tk.toLowerCase()) === tk.toLowerCase() ? k : tk.toLowerCase().replace(/[^a-zàâäéèêëîïôöùûüç]/g, "")]; return false; }
+ if (tainted) { /* phrase commencée pendant que la machine parlait : on retire ses mots à elle */
+  const [w0, sent] = word() || ["", ""], key = x => bare(x.toLowerCase()).replace(/[^a-z]/g, "");
+  const machine = new Set((("épelle " + w0 + " " + sent).toLowerCase().match(/[a-zàâäéèêëîïôöùûüç]+/g) || []).map(key));
+  text = text.split(/\s+/).filter(tk => !machine.has(key(tk))).join(" ");
+ }
+ if (w.length >= 3 && !tainted) text = text.split(/\s+/).filter(tk => { const k = bare(tk.toLowerCase()).replace(/[^a-z]/g, "");
+  if ((k === w || (k.length >= 3 && phraseEng === nat && dl(k, w) <= (w.length >= 5 ? 2 : 1))) && !/^[A-Z]{2,}[.!?,]*$/.test(tk)) {
+   if (spelledLongEnough(w)) { wholeOK = k === w ? [...bare(tk.toLowerCase()) === tk.toLowerCase() ? k : tk.toLowerCase().replace(/[^a-zàâäéèêëîïôöùûüç]/g, "")] : [...(word()?.[0] || "")]; return false; }
    saidWord = true; return false; } return true; }).join(" ");
+ wholeHit = !!wholeOK;
  if (wholeOK) { text = wholeOK.join(" ") + " " + text; wholeOK = null; }
  if (!tainted) return text;
  const toks = text.split(/\s+/).filter(Boolean); let k = -1;
@@ -757,13 +777,14 @@ function clean(text, tainted){
 }
 function autoCheck(){
  const [w] = word(), got = parseLetters(clean(partial, phraseTainted), remaining());
- if (got && norm(st.typed + got) === norm(w)) { st.typed += got; partial = ""; dropFinal = true; const rid = st.rid; vshow(st.typed, () => { if (rid === st.rid) submit(); }); }
+ const base = wholeHit ? "" : st.typed;
+ if (got && norm(base + got) === norm(w)) { st.typed = base + got; partial = ""; dropFinal = true; const rid = st.rid; vshow(st.typed, () => { if (rid === st.rid) submit(); }); }
 }
 function addHeard(text, tainted){
  if (st.mode !== "play") return;
  const low = text.toLowerCase(), [w] = word();
  const got = parseLetters(clean(text, tainted), remaining());
- st.typed = (st.typed + got).slice(0, 16);
+ st.typed = ((wholeHit ? "" : st.typed) + got).slice(0, 16);
  vshow(st.typed);
  if (/\b(entrée|valider|valide|fini|terminé|efface|effacer)\b/.test(low)) {
   if (/effac/.test(low)) { st.typed = ""; show("", {cursor:true}); bub("J'efface tout. Recommence !"); return; }
