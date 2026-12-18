@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Épelix, la machine à épeler</title>
+<meta name="claude:search" content="Jeu d'orthographe pour enfants de 6 à 12 ans, en forme de console portable rétro rouge et jaune avec un écran lumineux vert et une voix de robot des années 80. La machine dicte un mot, l'enfant l'épelle en tapant les lettres ou en les disant à voix haute, et la difficulté monte sur cinq niveaux. Pompon, un petit hamster kawaii, guide et encourage le joueur. Inspiré des jouets épelleurs électroniques des années 1980.">
+<style>
+@font-face{font-family:Fredoka;font-weight:500 600;src:url(vendor/fredoka-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Fredoka;font-weight:700;src:url(vendor/fredoka-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Lilita One";src:url(vendor/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:DSEG;src:url(vendor/dseg14.woff2) format("woff2");font-display:block}
+:root{color-scheme:light dark;
+ --bg:light-dark(#3566d8,#0f1d4d);--bg-dot:light-dark(#ffffff1f,#ffffff12);
+ --red:#e5381a;--red-hi:#ff6b45;--red-lo:#a92710;
+ --yel:#ffcb2e;--yel-hi:#ffe27a;--yel-lo:#d99a00;
+ --blue:#1b86d8;--blue-lo:#0f5a9c;
+ --org:#ff8418;--org-hi:#ffb15c;--org-lo:#c75600;
+ --kyel:#ffd94a;--kyel-hi:#fff0a3;--kyel-lo:#cf9a00;
+ --grn:#2fcf78;--grn-hi:#7ff0ae;--grn-lo:#13814a;
+ --vfd:#86ffe6;--ink:#2a2f5c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color:#fff;font:16px/1.4 Fredoka,system-ui,sans-serif;overflow:hidden;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+ background:radial-gradient(var(--bg-dot) 1.5px,transparent 1.6px) 0 0/26px 26px,radial-gradient(ellipse at 50% 35%,#ffffff22,transparent 60%),var(--bg);
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit}
+
+/* ---------- boîtier moulé ---------- */
+#L,#R{container-type:inline-size;display:flex;flex-direction:column;min-height:0}
+#R{flex:1}
+#S{container-type:inline-size;flex:none}
+#dev{--w:min(calc(96*var(--vw,1vw)),calc(95*var(--vh,1dvh)*.8),620px);width:var(--w);aspect-ratio:.8;position:relative;display:flex;flex-direction:column;padding:0 calc(var(--w)*.045) calc(var(--w)*.045);
+ border-radius:calc(var(--w)*.08) calc(var(--w)*.08) calc(var(--w)*.1) calc(var(--w)*.1);
+ background:linear-gradient(160deg,var(--red-hi) 0%,var(--red) 22%,var(--red) 70%,#c42f14 100%);
+ box-shadow:inset 0 1.2cqw 0 #ff8a6a,inset 0 -2.4cqw 0 var(--red-lo),inset 1.2cqw 0 1.6cqw #ff7a5533,inset -1.2cqw 0 1.6cqw #8c1f0a44,
+  0 1.6cqw 0 #8c1f0a,0 4cqw 7cqw #0a154066,0 1cqw 2cqw #0a154055}
+
+/* poignée */
+#top{height:27cqw;position:relative;flex:none}
+#hole{position:absolute;left:11cqw;right:11cqw;top:4.5cqw;bottom:3.6cqw;border-radius:8cqw;
+ background:linear-gradient(#0d1a45cc,#0d1a4500 45%),var(--bg);
+ box-shadow:inset 0 2cqw 1.4cqw -0.6cqw #08103399,inset 0 -0.6cqw 0 #ffffff26,0 .5cqw 0 #ff8a6a,0 -.5cqw 0 var(--red-lo)}
+#pom{position:absolute;left:.5cqw;bottom:-1.4cqw;width:22cqw;height:22cqw;cursor:pointer;transform-origin:50% 100%;filter:drop-shadow(0 .6cqw .6cqw #0006);animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{50%{transform:scaleY(1.025) scaleX(.99)}}
+#bub{position:absolute;left:22.5cqw;right:2.2cqw;top:50%;transform:translateY(-50%);background:#fff;color:var(--ink);border-radius:3.4cqw;padding:1.5cqw 2.6cqw;
+ font-size:clamp(12px,3.4cqw,20px);font-weight:600;line-height:1.22;min-height:10cqw;display:flex;align-items:center;
+ box-shadow:0 .7cqw 0 #c9d3f5,0 1.4cqw 2cqw #0a154040}
+#bub::before{content:"";position:absolute;left:-1.9cqw;top:50%;margin-top:-1.5cqw;border:1.5cqw solid transparent;border-right:2.1cqw solid #fff;border-left:0}
+
+/* ---------- écran ---------- */
+#scr{flex:none;height:21cqw;margin:0 -1.2cqw;display:flex;gap:2.2cqw;padding:1.8cqw;border-radius:3cqw;
+ background:linear-gradient(#3a3a42,#16161b);box-shadow:inset 0 .4cqw 0 #ffffff30,inset 0 -.4cqw 0 #000,0 .8cqw 0 var(--red-lo),0 1.4cqw 1.6cqw #6a170655}
+#grill{width:19cqw;flex:none;border:0;padding:0;border-radius:2cqw;position:relative;cursor:pointer;
+ background:radial-gradient(circle,#000 0 .75cqw,transparent .85cqw) 0 0/2.4cqw 2.4cqw,linear-gradient(#2b2b33,#1a1a20);
+ box-shadow:inset 0 .4cqw .6cqw #000a,0 .25cqw 0 #ffffff14}
+#grill span{position:absolute;left:50%;bottom:-.2cqw;transform:translate(-50%,40%);white-space:nowrap;font:700 2.6cqw/1 Fredoka;color:#fff;background:var(--red);padding:.8cqw 1.6cqw;border-radius:5cqw;box-shadow:0 .4cqw 0 var(--red-lo)}
+#grill:focus-visible{outline:.7cqw solid #fff;outline-offset:.4cqw}
+#vfd{flex:1;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding:0 1.6cqw 2.6cqw;overflow:hidden;border-radius:1.8cqw;
+ background:radial-gradient(ellipse at 60% 40%,#0b2b27,#030a09 75%);box-shadow:inset 0 0 0 .35cqw #000,inset 0 .8cqw 1.6cqw #000c}
+#vfd::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 30%,#ffffff14 38%,transparent 46%,transparent 62%,#ffffff0a 66%,transparent 70%);pointer-events:none}
+#row{display:flex;font-family:DSEG;font-size:6.2cqw;line-height:1.3;color:var(--vfd);text-shadow:0 0 .5cqw var(--vfd),0 0 2cqw #2fe0c2b0;white-space:nowrap;transition:opacity .1s}
+.c{position:relative;display:inline-block;width:.82em;text-align:center}
+.c i{position:absolute;inset:0;font-style:normal;color:var(--vfd);opacity:.08;text-shadow:none}
+.c b{font-weight:normal;position:relative}
+.c[data-a]::after{content:attr(data-a);position:absolute;left:0;right:0;top:-.5em;font:700 .7em Fredoka;text-align:center}
+.c[data-a="¸"]::after{top:auto;bottom:-.55em}
+.c.cur b{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#info{position:absolute;left:2cqw;right:2cqw;bottom:1cqw;display:flex;justify-content:space-between;font:600 2.5cqw/1 Fredoka;color:#55d6bf;text-shadow:0 0 1cqw #2fe0c260}
+
+/* ---------- façade ---------- */
+#face{flex:1;margin-top:3.6cqw;border-radius:4.5cqw 4.5cqw 6.5cqw 6.5cqw;padding:3cqw 3cqw 2.4cqw;display:flex;flex-direction:column;gap:2.4cqw;
+ background:linear-gradient(170deg,var(--yel-hi),var(--yel) 18%,var(--yel) 80%,#f5b81c);box-shadow:inset 0 .6cqw 0 #fff4,inset 0 -1cqw 0 var(--yel-lo),0 .5cqw 0 var(--red-lo)}
+#pad{flex:1;display:grid;grid-template-rows:1.15fr 1fr 1fr 1fr;gap:1.6cqw;padding:2.2cqw;border-radius:3.4cqw;
+ background:linear-gradient(var(--blue),#1677c4);box-shadow:0 0 0 1cqw var(--red),0 0 0 1.4cqw var(--red-lo),inset 0 .8cqw 1cqw var(--blue-lo)}
+#pad{position:relative}
+#acc{position:absolute;left:1.6cqw;right:1.6cqw;top:1.6cqw;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:1.6cqw;padding:2cqw;border-radius:3cqw;background:#fff;box-shadow:0 0 0 .8cqw var(--blue-lo),0 2cqw 4cqw #0a2c6688;animation:pop .14s ease-out}
+#acc[hidden]{display:none}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+#acc .k{width:13cqw;height:13cqw;font-size:7.5cqw;text-transform:none}
+#acc .k.x{--t:#dfe6f7;--h:#fff;--l:#9fb0d8;--tx:#2a2f5c;font-size:4cqw}
+#fn,.kr{display:grid;gap:1.4cqw;min-height:0}
+#fn{grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:.6cqw}
+.kr{grid-template-columns:repeat(10,minmax(0,1fr))}
+
+/* touches : dessus bombé + flanc + ombre */
+.k{--t:var(--org);--h:var(--org-hi);--l:var(--org-lo);--tx:#5a2400;
+ border:0;padding:0;border-radius:2.2cqw;cursor:pointer;display:grid;place-items:center;position:relative;min-height:0;
+ color:var(--tx);font:700 5.4cqw/1 Fredoka;text-shadow:0 .15cqw 0 #ffffff70;
+ background:radial-gradient(ellipse at 50% 15%,var(--h),transparent 70%),var(--t);
+ box-shadow:inset 0 .35cqw 0 #ffffff80,inset 0 -.5cqw 0 #0000001c,0 1cqw 0 var(--l),0 1.4cqw 1cqw #0a2c6670;
+ transition:transform .06s,box-shadow .06s}
+.k.v{--t:var(--kyel);--h:var(--kyel-hi);--l:var(--kyel-lo);--tx:#5c3d00}
+.k.r{--t:var(--red);--h:var(--red-hi);--l:var(--red-lo);--tx:#fff;text-shadow:0 .2cqw 0 #0004}
+.k.go{--t:var(--grn);--h:var(--grn-hi);--l:var(--grn-lo);--tx:#05391b}
+.k.f{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.7cqw;font-size:2.7cqw;font-weight:700;letter-spacing:.01em}
+.k.f b{font-size:5.6cqw;line-height:1;font-weight:700}
+.k svg{width:4.8cqw;height:4.8cqw;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 .15cqw 0 #0003)}
+.k:active,.k.dn{transform:translateY(.85cqw);box-shadow:inset 0 .35cqw 0 #ffffff60,0 .15cqw 0 var(--l),0 .4cqw .5cqw #0a2c6650}
+.k:focus-visible{outline:.7cqw solid #fff;outline-offset:.4cqw}
+.k.on{--t:var(--grn);--h:var(--grn-hi);--l:var(--grn-lo);--tx:#05391b;animation:pulse 1s ease-in-out infinite}
+.k.off{filter:saturate(.25) brightness(.95);opacity:.6}
+.k.go.pulse{animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.15);transform:translateY(-.4cqw)}}
+
+/* marque */
+#brand{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 1.4cqw}
+#logo{font:10cqw/0.95 "Lilita One",Fredoka;color:var(--red);-webkit-text-stroke:.5cqw #fff;paint-order:stroke fill;text-shadow:.7cqw .7cqw 0 var(--blue);letter-spacing:.01em}
+#logo small{display:block;font:600 3cqw/1.2 Fredoka;color:#8a5200;-webkit-text-stroke:0;text-shadow:none;letter-spacing:0;margin-top:1cqw}
+#lv{text-align:center;color:#8a5200;font:600 2.8cqw/1.2 Fredoka;background:#fff3c4;border-radius:2.6cqw;padding:1.2cqw 2.6cqw;box-shadow:inset 0 -.5cqw 0 #f2d27a}
+#lv b{display:block;font:6cqw/1 "Lilita One";color:var(--red);margin:.4cqw 0}
+#lv .st i{font-style:normal;color:#e9d9a0;text-shadow:none}
+#lv .st{color:#f0a400;font-size:4cqw;letter-spacing:.12em;text-shadow:0 .2cqw 0 #c47f00}
+#menu{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:#0a1640b3;backdrop-filter:blur(3px)}
+#menu[hidden]{display:none}
+#mBox{width:min(560px,100%);max-height:100%;overflow:auto;background:linear-gradient(170deg,var(--yel-hi),var(--yel) 25%);color:var(--ink);border-radius:28px;padding:22px 20px 20px;box-shadow:inset 0 -6px 0 var(--yel-lo),0 0 0 6px var(--red),0 20px 50px #0008}
+#mBox h2{margin:0;font:400 clamp(28px,6vw,40px)/1.05 "Lilita One",Fredoka;color:var(--red);-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:3px 3px 0 var(--blue)}
+#mS{margin:8px 0 16px;font:600 16px/1.35 Fredoka;color:#7a4a00}
+#mList{display:grid;gap:12px}
+.age{--t:var(--org);--h:var(--org-hi);--l:var(--org-lo);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;min-height:64px;border:0;border-radius:18px;padding:10px 16px;cursor:pointer;text-align:left;color:#4a1d00;
+ background:radial-gradient(ellipse at 50% 0%,var(--h),transparent 70%),var(--t);box-shadow:inset 0 3px 0 #ffffff80,0 6px 0 var(--l),0 9px 10px #0004;transition:transform .06s}
+.age:nth-child(2n){--t:var(--kyel);--h:var(--kyel-hi);--l:var(--kyel-lo)}
+.age:active{transform:translateY(5px);box-shadow:inset 0 3px 0 #ffffff60,0 1px 0 var(--l)}
+.age:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+.age.sel{box-shadow:inset 0 3px 0 #ffffff80,0 6px 0 var(--l),0 0 0 4px var(--blue)}
+.age b{font:400 24px/1 "Lilita One",Fredoka;color:var(--red);background:#fff;border-radius:12px;padding:8px 10px;min-width:92px;text-align:center}
+.age span{font:700 18px/1.2 Fredoka}
+.age small{display:block;font:600 14px Fredoka;opacity:.75}
+.age em{font-style:normal;font-size:20px;color:#b36b00;letter-spacing:.08em}
+.age em i{font-style:normal;color:#ffffff99}
+#load{position:fixed;inset:auto 0 calc(10px + env(safe-area-inset-bottom));text-align:center;font:600 13px Fredoka;color:#fff9;pointer-events:none}
+
+/* mascotte */
+#pom .eye{transform-box:fill-box;transform-origin:center;animation:bl 4.5s infinite}
+@keyframes bl{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+#pom .hap,#pom .tear,#pom .sadb{display:none}
+#pom.happy .eye{display:none}#pom.happy .hap{display:inline}
+#pom.sad .tear,#pom.sad .sadb{display:inline}
+#pom.happy{animation:hop .5s ease-in-out 2}
+#pom.listen .ear{animation:wig .6s ease-in-out infinite alternate}
+.ear{transform-box:fill-box;transform-origin:50% 100%}
+@keyframes wig{to{transform:rotate(-12deg)}}
+@keyframes hop{50%{transform:translateY(-3cqw) rotate(-4deg)}}
+#pom #mouth{transform-box:fill-box;transform-origin:center top}
+
+html.T #dev{--w:min(calc(96*var(--vw,1vw)),calc(95*var(--vh,1dvh)*.66),620px);aspect-ratio:.66}
+html.T #top{height:30cqw}
+html.T #scr{height:23cqw}
+/* tablette ou écran à l'horizontale : mascotte + écran à gauche, clavier à droite */
+
+html.W #dev{--w:min(calc(96*var(--vw,1vw)),calc(94*var(--vh,1dvh)*1.5),1180px);aspect-ratio:1.5;display:grid;grid-template-columns:34% 1fr;grid-template-rows:auto 1fr;gap:calc(var(--w)*.02) calc(var(--w)*.025);padding:calc(var(--w)*.03)}
+html.W #S{grid-column:1/-1}
+html.W #L{grid-row:2;grid-column:1;min-height:0}
+html.W #R{grid-row:2;grid-column:2;min-height:0}
+html.W #scr{height:11.5cqw;margin:0;gap:1cqw;padding:.8cqw;border-radius:1.6cqw}
+html.W #grill{width:8cqw;border-radius:1cqw;background:radial-gradient(circle,#000 0 .35cqw,transparent .42cqw) 0 0/1.1cqw 1.1cqw,linear-gradient(#2b2b33,#1a1a20)}
+html.W #grill span{font-size:1.25cqw;padding:.4cqw .8cqw}
+html.W #vfd{padding:0 1.2cqw 1.6cqw;border-radius:1cqw;align-items:center}
+html.W #row{--fs:.9}
+html.W #info{font-size:1.25cqw;bottom:.5cqw;left:1cqw;right:1cqw}
+html.W #top{flex:1;height:auto;margin-top:0}
+html.W #hole{inset:0}
+html.W #pom{width:64cqw;height:64cqw;left:50%;margin-left:-32cqw;bottom:-3cqw}
+html.W #bub{left:5cqw;right:5cqw;top:5cqw;transform:none;font-size:clamp(13px,5.2cqw,22px);padding:2.8cqw 3.6cqw;min-height:0}
+html.W #bub::before{left:50%;margin-left:-2.2cqw;top:auto;bottom:-2.6cqw;border:2.2cqw solid transparent;border-top:2.8cqw solid #fff;border-bottom:0}
+html.W #face{margin-top:0}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>
+/* Mise en page choisie selon la forme de l'écran, figée pendant que le micro écoute
+   (le panneau « Écoute » de l'appli peut réduire la fenêtre : on ne change pas de design pour ça) */
+(() => { const d = document.documentElement;
+ function lay(force){ if (!force && window.__micFreeze) return;
+  const w = innerWidth, h = innerHeight, r = w / h;
+  d.style.setProperty("--vh", h / 100 + "px"); d.style.setProperty("--vw", w / 100 + "px");
+  d.classList.toggle("W", r >= 1.25); d.classList.toggle("T", r <= .6); }
+ lay(true); addEventListener("resize", () => lay()); addEventListener("orientationchange", () => setTimeout(() => lay(true), 250));
+ window.__relayout = () => lay(true); })();
+</script>
+</head>
+<body>
+<div id="dev" role="application" aria-label="Épelix, machine à épeler">
+ <div id="L">
+ <div id="top">
+  <div id="hole">
+   <svg id="pom" viewBox="0 0 120 120" aria-label="Pompon le hamster"><defs><radialGradient id="fur" cx=".42" cy=".35" r=".75"><stop offset="0" stop-color="#ffe0bf"/><stop offset=".6" stop-color="#ffc48f"/><stop offset="1" stop-color="#f0a870"/></radialGradient></defs>
+    <g class="ear"><ellipse cx="30" cy="34" rx="15" ry="16" fill="#f3b48c"/><ellipse cx="30" cy="36" rx="8.5" ry="9.5" fill="#ff9fb4"/></g>
+    <g class="ear"><ellipse cx="90" cy="34" rx="15" ry="16" fill="#f3b48c"/><ellipse cx="90" cy="36" rx="8.5" ry="9.5" fill="#ff9fb4"/></g>
+    <ellipse cx="60" cy="74" rx="46" ry="42" fill="url(#fur)"/>
+    <path d="M20 84c4 22 22 32 40 32s36-10 40-32c-10 8-24 11-40 11s-30-3-40-11z" fill="#fff4e6"/>
+    <ellipse cx="60" cy="40" rx="9" ry="6" fill="#fff4e6" opacity=".8"/>
+    <g class="eye"><ellipse cx="42" cy="68" rx="7.5" ry="9" fill="#2a1d1d"/><circle cx="44.5" cy="64.5" r="3" fill="#fff"/><circle cx="40" cy="71.5" r="1.4" fill="#fff"/></g>
+    <g class="eye"><ellipse cx="78" cy="68" rx="7.5" ry="9" fill="#2a1d1d"/><circle cx="80.5" cy="64.5" r="3" fill="#fff"/><circle cx="76" cy="71.5" r="1.4" fill="#fff"/></g>
+    <g class="hap" fill="none" stroke="#2a1d1d" stroke-width="3.4" stroke-linecap="round"><path d="M34 70q8-10 16 0"/><path d="M70 70q8-10 16 0"/></g>
+    <g class="sadb" fill="none" stroke="#2a1d1d" stroke-width="2.4" stroke-linecap="round"><path d="M34 55l13 4"/><path d="M86 55l-13 4"/></g>
+    <ellipse cx="29" cy="81" rx="7.5" ry="4.5" fill="#ff8fa8" opacity=".75"/><ellipse cx="91" cy="81" rx="7.5" ry="4.5" fill="#ff8fa8" opacity=".75"/>
+    <ellipse cx="60" cy="76" rx="3.2" ry="2.3" fill="#e0607a"/>
+    <path d="M53 81q3.5 4 7 0q3.5 4 7 0" fill="none" stroke="#2a1d1d" stroke-width="2" stroke-linecap="round"/>
+    <ellipse id="mouth" cx="60" cy="85" rx="4" ry="0.1" fill="#b8324f"/>
+    <path class="tear" d="M38 79q-3 6 0 8q3-2 0-8z" fill="#7cc8ff"/>
+    <g fill="#f3b48c"><ellipse cx="44" cy="112" rx="9" ry="6"/><ellipse cx="76" cy="112" rx="9" ry="6"/></g>
+   </svg>
+   <div id="bub" aria-live="polite">Coucou&nbsp;! Moi c'est Pompon. Choisis une voix sur le haut-parleur, puis GO&nbsp;!</div>
+  </div>
+ </div>
+ </div>
+ <div id="S">
+ <div id="scr">
+  <button id="grill" aria-label="Changer la voix (homme ou femme)"><span id="vname">VOIX</span></button>
+  <div id="vfd"><div id="row"></div><div id="info"><span id="inf1"></span><span id="inf2"></span></div></div>
+ </div>
+ </div>
+ <div id="R">
+ <div id="face">
+  <div id="pad">
+   <div id="fn"></div>
+   <div class="kr" id="r1"></div><div class="kr" id="r2"></div><div class="kr" id="r3"></div>
+   <div id="acc" role="dialog" aria-label="Choisir un accent" hidden></div>
+  </div>
+  <div id="brand">
+   <div id="logo">Épelix<small>la machine à épeler</small></div>
+   <div id="lv"><span id="lvAge"></span><b id="lvN">1</b><span class="st" id="lvS"></span></div>
+  </div>
+ </div>
+ </div>
+</div>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="mT" hidden>
+ <div id="mBox">
+  <h2 id="mT">Quel âge as-tu&nbsp;?</h2>
+  <p id="mS">Choisis ta tranche d'âge. Tu pourras la changer avec la touche NIVEAU.</p>
+  <div id="mList"></div>
+ </div>
+</div>
+<div id="load"></div>
+
+<script>
+/* ===== Contenu : une entrée par langue, pour ouvrir d'autres langues plus tard ===== */
+const LANG = {
+ fr: {
+  ui: {
+   hello: "Coucou ! Moi c'est Pompon. Choisis une voix sur le haut-parleur, puis GO !",
+   listen: "Écoute bien… puis tape les lettres et ENTRÉE.",
+   mic: "Micro allumé ! Dis les lettres une par une, je vérifie tout seul. Pour un accent, dis par exemple « a accent circonflexe » ou « c cédille ».",
+   micNo: "Le micro marche dans Chrome, Edge ou Safari. Tu peux taper !",
+   micBusy: "Lettres reçues ! Appuie sur ENTRÉE quand c'est fini.",
+   good: ["Youpi ! C'est parfait !", "Trop fort !", "Bravo, tu es un champion !", "Génial ! On continue ?", "Wouah, quel talent !"],
+   retry: ["Presque ! Essaie encore, tu peux le faire.", "Oups ! Regarde bien et réessaie."],
+   fail: "Pas grave ! Regarde bien comment il s'écrit.",
+   hint: "Psst… voici la lettre suivante !",
+   accent: "Tape une lettre, puis ACCENT pour choisir son accent. Tu peux aussi rester appuyé sur une voyelle !",
+   accPick: "Choisis le bon accent !",
+   level: l => `Niveau ${l.n} : ${l.name}. Appuie sur GO !`,
+   end: (s, t) => s === t ? "Score parfait ! Tu es une star !" : s >= t * .8 ? "Excellent ! Tu peux passer au niveau suivant." : s >= t * .5 ? "Bien joué ! Encore un essai pour gagner plus d'étoiles ?" : "On s'entraîne encore un peu ensemble ? Appuie sur GO !",
+   voice: v => `Voix : ${v}. Touche la grille pour changer.`
+  },
+  say: {
+   hello: "Bonjour ! Appuie sur GO.",
+   spell: w => `Épelle : ${w}.`,
+   good: ["Bravo !", "C'est juste !", "Super !", "Parfait !", "Génial !"],
+   retry: "Essaie encore.",
+   fail: "Ce n'est pas ça. La bonne orthographe est :",
+   score: (s, t) => `Tu as ${s} bonne${s > 1 ? "s" : ""} réponse${s > 1 ? "s" : ""} sur ${t}.`,
+   perfect: "Score parfait !",
+   level: n => `Niveau ${n}.`
+  },
+  /* pour la voix du navigateur : la lettre seule en capitale est la mieux prononcée */
+  letters: {a:"A",b:"B",c:"C",d:"D",e:"E",f:"F",g:"G",h:"H",i:"I",j:"J",k:"K",l:"L",m:"M",n:"N",o:"O",p:"P",q:"Q",r:"R",s:"S",t:"T",u:"U",v:"V",w:"double V",x:"X",y:"i grec",z:"Z",
+   "é":"E accent aigu","è":"E accent grave","ê":"E accent circonflexe","ë":"E tréma","à":"a accent grave","â":"a accent circonflexe","î":"i accent circonflexe","ï":"i tréma","ô":"o accent circonflexe","ù":"u accent grave","û":"u accent circonflexe","ü":"u tréma","ç":"cé cédille","'":"apostrophe","-":"tiret"},
+  accents: {e:"eéèêë",a:"aàâ",i:"iîï",o:"oô",u:"uùûü",c:"cç"},
+  /* mots dits à voix haute -> lettres */
+  heard: {"a":"a","ah":"a","ha":"a","à":"a","as":"a","ay":"a","hey":"a","b":"b","bé":"b","bê":"b","bée":"b","baie":"b","bey":"b","bay":"b","be":"b","bee":"b","c":"c","cé":"c","cè":"c","ces":"c","ses":"c","sait":"c","sais":"c","cest":"c","say":"c","see":"c","sea":"c","d":"d","dé":"d","dè":"d","des":"d","dès":"d","dés":"d","day":"d","dee":"d","e":"e","eu":"e","euh":"e","heu":"e","eux":"e","œufs":"e","oeufs":"e","f":"f","effe":"f","ef":"f","èf":"f","èfe":"f","éf":"f","eff":"f","g":"g","gé":"g","geai":"g","jai":"g","gee":"g","h":"h","hache":"h","ache":"h","ach":"h","i":"i","ii":"i","j":"j","ji":"j","gis":"j","gît":"j","git":"j","gi":"j","jay":"j","k":"k","ka":"k","cas":"k","ca":"k","qua":"k","kah":"k","kay":"k","l":"l","elle":"l","aile":"l","el":"l","èl":"l","ell":"l","èle":"l","hell":"l","m":"m","aime":"m","em":"m","emme":"m","èm":"m","hem":"m","haime":"m","n":"n","haine":"n","enne":"n","èn":"n","aine":"n","o":"o","oh":"o","eau":"o","au":"o","haut":"o","ô":"o","p":"p","pé":"p","pè":"p","pet":"p","paix":"p","pee":"p","pay":"p","q":"q","cu":"q","ku":"q","cul":"q","queue":"q","cue":"q","r":"r","erre":"r","air":"r","aire":"r","ère":"r","hère":"r","èr":"r","are":"r","s":"s","esse":"s","ès":"s","èss":"s","es":"s","ess":"s","t":"t","té":"t","thé":"t","tes":"t","tait":"t","tee":"t","tea":"t","u":"u","hu":"u","ue":"u","v":"v","vé":"v","vè":"v","vee":"v","w":"w","x":"x","ix":"x","ixe":"x","iks":"x","ics":"x","ex":"x","y":"y","igrec":"y","z":"z","zèd":"z","zed":"z","zède":"z","zaide":"z","zee":"z","apostrophe":"'","tiret":"-","trait":"-"},
+  levels: [
+   {name:"Petits mots", age:"6-7 ans", words:[["ami","Mon ami joue avec moi."],["lit","Je dors dans mon lit."],["sac","Mon sac est lourd."],["bol","Je bois mon lait dans un bol."],["rat","Le rat mange du fromage."],["lune","La lune brille la nuit."],["robe","Elle porte une jolie robe."],["mur","Le chat saute sur le mur."],["moto","La moto fait du bruit."],["papa","Papa prépare le goûter."],["jupe","Une jupe à fleurs."],["vache","La vache fait meuh."],["pull","Mon pull est tout doux."],["kiwi","Le kiwi est vert."],["tapis","Le tapis est rouge."],["sol","Le ballon roule sur le sol."]]},
+   {name:"Mots du quotidien", age:"7-8 ans", words:[["maison","Ma maison a un toit rouge."],["jardin","Les fleurs poussent au jardin."],["lapin","Le lapin mange une carotte."],["poule","La poule pond un oeuf."],["chien","Le chien remue la queue."],["table","On mange à table."],["fleur","Je cueille une fleur."],["livre","Je lis un livre."],["pomme","Une pomme bien rouge."],["école","Je vais à l'école."],["bateau","Le bateau flotte sur l'eau."],["oiseau","L'oiseau chante dans l'arbre."],["train","Le train part à l'heure."],["mouton","Le mouton a de la laine."],["gâteau","Un gâteau au chocolat."],["forêt","On se promène dans la forêt."]]},
+   {name:"Mots malins", age:"8-9 ans", words:[["château","Le roi vit dans un château."],["fenêtre","J'ouvre la fenêtre."],["éléphant","L'éléphant a une trompe."],["girafe","La girafe a un long cou."],["cahier","J'écris dans mon cahier."],["hibou","Le hibou ouvre grand les yeux."],["poisson","Le poisson nage dans l'eau."],["crayon","Je dessine avec un crayon."],["montagne","On grimpe la montagne."],["cerise","Une cerise bien sucrée."],["soleil","Le soleil brille."],["grenouille","La grenouille saute dans la mare."],["chaussure","J'attache ma chaussure."],["papillon","Le papillon vole."],["garçon","Le garçon court vite."],["nuage","Un gros nuage gris."]]},
+   {name:"Mots costauds", age:"9-10 ans", words:[["écureuil","L'écureuil cache des noisettes."],["citrouille","Une citrouille orange."],["ordinateur","Je joue sur l'ordinateur."],["aventure","Partons à l'aventure !"],["champignon","Un champignon dans les bois."],["araignée","L'araignée tisse sa toile."],["dictionnaire","Je cherche un mot dans le dictionnaire."],["magicien","Le magicien sort un lapin du chapeau."],["croissant","Un croissant au beurre."],["parapluie","J'ouvre mon parapluie."],["sorcière","La sorcière vole sur son balai."],["kangourou","Le kangourou saute très loin."],["automne","Les feuilles tombent en automne."],["piscine","Je nage à la piscine."],["hélicoptère","L'hélicoptère décolle."],["pyjama","Je mets mon pyjama."]]},
+   {name:"Mots de champion", age:"10-12 ans", words:[["bibliothèque","J'emprunte un livre à la bibliothèque."],["chrysanthème","Un bouquet de chrysanthèmes."],["rhinocéros","Le rhinocéros a une corne."],["arc-en-ciel","Un arc-en-ciel après la pluie."],["labyrinthe","On se perd dans le labyrinthe."],["mystérieux","Un trésor mystérieux."],["orthographe","Je soigne mon orthographe."],["extraordinaire","Une histoire extraordinaire."],["aujourd'hui","Aujourd'hui, il fait beau."],["accueil","Un accueil chaleureux."],["rythme","Je danse en rythme."],["symphonie","L'orchestre joue une symphonie."],["gymnastique","Je fais de la gymnastique."],["sculpture","Une sculpture en pierre."],["pharmacie","Maman passe à la pharmacie."],["exceptionnel","Un résultat exceptionnel."]]}
+  ]
+ }
+};
+</script>
+<script>
+{
+const L = LANG.fr, U = L.ui, S = L.say, PER_ROUND = 10;
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.random() * a.length | 0];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const store = {get(){try{return JSON.parse(localStorage.getItem("epelix")||"{}")}catch(e){return {}}},set(v){try{localStorage.setItem("epelix",JSON.stringify(v))}catch(e){}}};
+let prog = Object.assign({lvl:0,best:[0,0,0,0,0]}, store.get()); if (prog.v4 !== 1) { prog.v4 = 1; prog.voice = 0; }
+
+/* ===== Voix robotique : eSpeak (meSpeak) + filtre rétro ===== */
+const VOICES = [
+ {name:"Homme", clip:true, male:true, rate:96000, bits:16, ring:0, depth:0, lp:12000},
+ {name:"Femme", clip:false, male:false, lp:12000}
+];
+let ac = null, an = null, out = null, ready = false, cur = null, curRes = null, cache = new Map(), speakTok = 0;
+function initAudio(){
+ if (ac) { if (ac.state !== "running") ac.resume().catch(()=>{}); return; }
+ const C = self.AudioContext || self.webkitAudioContext; if (!C) return;
+ ac = new C();
+ const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 170;
+ const pk = ac.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 1500; pk.gain.value = 2; pk.Q.value = .8;
+ out = ac.createBiquadFilter(); out.type = "lowpass"; out.Q.value = .7;
+ const g = ac.createGain(); g.gain.value = 1.1;
+ an = ac.createAnalyser(); an.fftSize = 512;
+ hp.connect(pk); pk.connect(out); out.connect(g); g.connect(an); an.connect(ac.destination);
+ out.inp = hp; setVoiceFilter();
+ lipSync();
+}
+function setVoiceFilter(){ if (out) out.frequency.value = VOICES[prog.voice].lp || 8000; }
+async function loadVoice(){
+ try {
+  if (!self.meSpeak) throw 0;
+  const [cfg, fr] = await Promise.all([fetch("vendor/mespeak_config.json").then(r=>r.json()), fetch("vendor/fr.json").then(r=>r.json())]);
+  meSpeak.loadConfig(cfg); meSpeak.loadVoice(fr); ready = true;
+  $("load").textContent = "";
+ } catch(e) { $("load").textContent = "Voix rétro indisponible : voix du navigateur utilisée."; }
+}
+function wavToFloat(bytes){
+ const dv = new DataView(bytes.buffer); let p = 12, rate = 22050;
+ while (p < dv.byteLength - 8) {
+  const id = String.fromCharCode(bytes[p],bytes[p+1],bytes[p+2],bytes[p+3]), sz = dv.getUint32(p+4, true);
+  if (id === "fmt ") rate = dv.getUint32(p+12, true);
+  if (id === "data") { const n = Math.min(sz, dv.byteLength - p - 8) >> 1, f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = dv.getInt16(p+8+i*2, true) / 32768; return {f, rate}; }
+  p += 8 + sz + (sz & 1);
+ }
+ return null;
+}
+function robotize(f, rate, v){
+ const hold = Math.max(1, Math.round(rate / v.rate)), q = 2 ** (v.bits - 1);
+ let peak = 0; for (const x of f) peak = Math.max(peak, Math.abs(x)); const norm = peak ? .9 / peak : 1;
+ let h = 0;
+ for (let i = 0; i < f.length; i++) {
+  if (i % hold === 0) { let a = 0; for (let k = 0; k < hold; k++) a += f[i + k] || 0; h = Math.round(a / hold * norm * q) / q; } /* moyenne puis maintien : moins de grésillement */
+  let y = h;
+  if (v.ring) y *= 1 - v.depth + v.depth * Math.sin(2 * Math.PI * v.ring * i / rate);
+  f[i] = y;
+ }
+ return f;
+}
+function render(text){
+ const v = VOICES[prog.voice], key = prog.voice + "|" + text;
+ if (cache.has(key)) return cache.get(key);
+ const arr = meSpeak.speak(text, {rawdata:"array", variant:v.variant, pitch:v.pitch, speed:v.speed, amplitude:120});
+ if (!arr) return null;
+ const w = wavToFloat(new Uint8Array(arr)); if (!w) return null;
+ const data = robotize(w.f, w.rate, v), b = ac.createBuffer(1, data.length, w.rate);
+ b.copyToChannel(data, 0);
+ if (cache.size > 220) cache.delete(cache.keys().next().value);
+ cache.set(key, b); return b;
+}
+function stopVoice(){ speakTok++; if (cur) { try { cur.onended = null; cur.stop(); } catch(e){} cur = null; } if (self.speechSynthesis) speechSynthesis.cancel(); const r = curRes; curRes = null; r?.(); }
+/* Extraits enregistrés (ElevenLabs) : niveau 1, lettres et phrases du jeu */
+const CLIPS = new Set(["w-ami","w-lit","w-sac","w-bol","w-rat","w-lune","w-robe","w-mur","w-moto","w-papa","w-jupe","w-vache","w-pull","w-kiwi","w-tapis","w-sol","w-maison","w-jardin","w-lapin","w-poule","w-chien","w-table","w-fleur","w-livre","w-pomme","w-ecole","w-bateau","w-oiseau","w-train","w-mouton","w-gateau","w-foret","w-chateau","w-fenetre","w-elephant","w-girafe","w-cahier","w-hibou","w-poisson","w-crayon","w-montagne","w-cerise","w-soleil","w-grenouille","w-chaussure","w-papillon","w-garcon","w-nuage","w-ecureuil","w-citrouille","w-ordinateur","w-aventure","w-champignon","w-araignee","w-dictionnaire","w-magicien","w-croissant","w-parapluie","w-sorciere","w-kangourou","w-automne","w-piscine","w-helicoptere","w-pyjama","w-bibliotheque","w-chrysantheme","w-rhinoceros","w-arcenciel","w-labyrinthe","w-mysterieux","w-orthographe","w-extraordinaire","w-aujourdhui","w-accueil","w-rythme","w-symphonie","w-gymnastique","w-sculpture","w-pharmacie","w-exceptionnel","p-hello","p-g0","p-g1","p-g2","p-g3","p-g4","p-retry","p-fail","p-perfect",...[..."abcdefghijklmnopqrstuvwxyz"].map(c => "l-" + c),...Array.from({length:11}, (_, i) => "p-s" + i)]);
+const raw = new Map(), clipBuf = new Map();
+function loadClip(name){
+ if (!raw.has(name)) raw.set(name, fetch("voice/" + name + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, ko) => ac.decodeAudioData(b, ok, ko))).catch(() => null));
+ return raw.get(name);
+}
+async function clipBuffer(name){
+ const v = VOICES[prog.voice], key = prog.voice + "|" + name;
+ if (clipBuf.has(key)) return clipBuf.get(key);
+ const b = await loadClip(name); if (!b) return null;
+ const f = robotize(b.getChannelData(0).slice(), b.sampleRate, v), nb = ac.createBuffer(1, f.length, b.sampleRate);
+ nb.copyToChannel(f, 0); clipBuf.set(key, nb); return nb;
+}
+const wk = w => "w-" + w.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const hasClip = n => n && CLIPS.has(n) && VOICES[prog.voice].clip && ac;
+function preloadClips(){ if (!ac) return; [...CLIPS].filter(n => !n.startsWith("w-")).forEach((n, i) => setTimeout(() => VOICES[prog.voice].clip && clipBuffer(n), 40 * i)); }
+function say(text, clip){
+ const id = ++sayId; speakingUntil = Infinity;
+ return say0(text, clip).finally(() => { if (id === sayId) speakingUntil = performance.now() + 450; });
+}
+function say0(text, clip){
+ stopVoice(); const tok = speakTok;
+ return new Promise(async res0 => {
+  const res = () => { if (curRes === res) curRes = null; res0(); }; curRes = res;
+  if (hasClip(clip)) {
+   const b = await clipBuffer(clip);
+   if (tok !== speakTok) return res();
+   if (b) { const s = ac.createBufferSource(); s.buffer = b; s.connect(out.inp); cur = s; s.onended = () => { if (cur === s) cur = null; res(); }; s.start(); return; }
+  }
+  if (!text) return res();
+  if (VOICES[prog.voice].clip || !ac || !ready) return fallback(text, res);
+  let b; try { b = render(text); } catch(e) { b = null; }
+  if (!b || tok !== speakTok) return res();
+  const s = ac.createBufferSource(); s.buffer = b; s.connect(out.inp); cur = s;
+  s.onended = () => { if (cur === s) cur = null; res(); }; s.start();
+ });
+}
+let frVoice = null, frMale = null, frFemale = null, frClaire = null;
+function pickVoice(){
+ const vs = (self.speechSynthesis?.getVoices() || []).filter(v => /^fr/i.test(v.lang));
+ const M = /thomas|henri|paul|daniel|nicolas|claude|jacques|antoine|rémy|remy|guillaume|\bmale|homme/i;
+ const F = /amélie|amelie|audrey|marie|aurélie|aurelie|denise|julie|hortense|virginie|céline|celine|female|femme|google.*fran/i;
+ const best = list => list.find(v => /premium|enhanced|natural|neural/i.test(v.name)) || list.find(v => /fr-FR/i.test(v.lang)) || list[0] || null;
+ frMale = best(vs.filter(v => M.test(v.name))); frFemale = best(vs.filter(v => F.test(v.name) && !M.test(v.name)));
+ frVoice = best(vs);
+ /* voix « Claire » d'origine, celle que Cisco préfère pour la voix femme */
+ const pref = [/google.*fran/i, /amélie|amelie|audrey|thomas|marie|aurélie|denise|henri|julie|paul/i, /premium|enhanced|natural|neural/i];
+ frClaire = pref.map(r => vs.find(v => r.test(v.name))).find(Boolean) || vs.find(v => /fr-FR/i.test(v.lang)) || vs[0] || null;
+}
+if (self.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.("voiceschanged", pickVoice); }
+let mouthT = null;
+function fallback(text, res){
+ if (!self.speechSynthesis) return res();
+ const male = VOICES[prog.voice].male, vo = nativeVoice();
+ const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; if (vo) u.voice = vo;
+ if (male) { u.pitch = vo !== frMale ? .7 : .9; u.rate = .9; } else { u.pitch = .75; u.rate = .85; }
+ const m = $("mouth"); clearInterval(mouthT); mouthT = setInterval(() => m.setAttribute("ry", (Math.random() * 4.5).toFixed(1)), 110);
+ let fin = false; const done = () => { if (fin) return; fin = true; clearInterval(mouthT); m.setAttribute("ry", ".1"); res(); };
+ u.onend = u.onerror = done; setTimeout(done, 2500 + text.length * 110); speechSynthesis.speak(u);
+}
+function lipSync(){
+ const buf = new Uint8Array(an.fftSize), m = $("mouth");
+ (function f(){ an.getByteTimeDomainData(buf); let s = 0; for (const x of buf) s += (x - 128) ** 2;
+  const r = Math.min(1, Math.sqrt(s / buf.length) / 30); if (cur) m.setAttribute("ry", (r * 5).toFixed(2)); else if (!self.speechSynthesis?.speaking) m.setAttribute("ry", ".1"); requestAnimationFrame(f); })();
+}
+function warm(){ /* pré-calcule les lettres pendant les temps morts */
+ if (!ready || !ac || VOICES[prog.voice].clip) return; const todo = Object.values(L.letters).filter(t => !cache.has(prog.voice + "|" + t));
+ const step = () => { const t = todo.shift(); if (!t) return; if (!cur) render(t); setTimeout(step, 80); }; step();
+}
+
+/* ===== Petits sons ===== */
+function beep(notes, type = "square", len = .09){
+ if (!ac) return; let t = ac.currentTime + .02;
+ for (const n of notes) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((n - 69) / 12);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + .02); t += len; }
+}
+const JINGLE = {good:[72,76,79,84], bad:[64,60,55], end:[67,72,76,79,76,79,84]};
+
+/* ===== Écran ===== */
+const ACC = {"\u0301":"´","\u0300":"`","\u0302":"^","\u0308":"¨","\u0327":"¸"};
+function show(text, opts = {}){
+ lastShown = text;
+ const chars = [...text], n = chars.length + (opts.cursor ? 1 : 0), cells = Math.max(10, n), row = $("row");
+ row.style.fontSize = `calc(var(--fs,1) * min(6.2cqw, ${(58 / cells).toFixed(2)}cqw))`;
+ let h = "";
+ for (let i = 0; i < cells; i++) {
+  const ch = chars[i]; let base = "!", a = "";
+  if (ch) { const d = ch.normalize("NFD"); base = ch === "'" ? "'" : d[0].toUpperCase(); a = ACC[d[1]] || ""; if (base === " ") base = "!"; }
+  const isCur = opts.cursor && i === chars.length;
+  h += `<span class="c${isCur ? " cur" : ""}"${a ? ` data-a="${a}"` : ""}><i>~</i><b>${isCur ? "_" : base}</b></span>`;
+ }
+ row.innerHTML = h;
+}
+function info(){ const lv = L.levels[st.lvl];
+ $("inf1").textContent = `NIVEAU ${st.lvl + 1}`;
+ $("inf2").textContent = st.mode === "play" || st.mode === "wait" ? `MOT ${Math.min(st.i + 1, PER_ROUND)}/${PER_ROUND} · ${st.score} PTS` : "";
+ $("lvAge").textContent = lv.age; $("lvN").textContent = `Niveau ${st.lvl + 1}`;
+ const b = prog.best[st.lvl] || 0, stars = b >= 10 ? 3 : b >= 8 ? 2 : b >= 5 ? 1 : 0;
+ $("lvS").innerHTML = "★".repeat(stars) + "<i>" + "★".repeat(3 - stars) + "</i>";
+}
+let bubT; function bub(t, mood){ $("bub").textContent = t; const p = $("pom"); p.classList.remove("happy","sad"); if (mood) { void p.getBBox(); p.classList.add(mood); clearTimeout(bubT); bubT = setTimeout(() => p.classList.remove(mood), mood === "sad" ? 2600 : 1400); } }
+
+/* ===== Jeu ===== */
+let st = {mode:"idle", lvl:prog.lvl, list:[], i:0, score:0, typed:"", tries:0, hint:false};
+const word = () => st.list[st.i];
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function save(){ prog.lvl = st.lvl; store.set(prog); }
+async function startRound(){
+ st = {rid:Math.random(), mode:"play", lvl:st.lvl, list:shuffle(L.levels[st.lvl].words).slice(0, PER_ROUND), i:0, score:0, typed:"", tries:0, hint:false};
+ if (ac && VOICES[prog.voice].clip) st.list.forEach(([w]) => CLIPS.has(wk(w)) && clipBuffer(wk(w)));
+ save(); info(); setGo(false); bub(U.listen); await ask();
+}
+async function ask(){
+ dropFinal = false;
+ st.typed = ""; st.tries = 0; st.hint = false; show("", {cursor:true}); info();
+ const [w, sent] = word(), at = st.i; st.mode = "play";
+ const tip = tipFor(w); bub(tip || U.listen); if (tip) setTimeout(squeak, 200);
+ if (hasClip(wk(w))) { await say(null, wk(w)); return; }
+ await say(S.spell(w));
+ await wait(250); if (st.mode === "play" && st.i === at && !st.typed) await say(sent + " " + w + ".");
+}
+function repeat(){ if (st.mode !== "play") return; const [w, s] = word(); say(S.spell(w) + " " + s + " " + w + ".", wk(w)); }
+/* Conseils de Pompon selon le mot : accents, apostrophe, tiret */
+const bare = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function tipFor(w){
+ const acc = [...w].filter(c => bare(c) !== c).length, mic = !!eng()?.active();
+ const t = [];
+ if (acc) t.push(acc > 1 ? `${acc} accents dans ce mot !` : "Un accent dans ce mot !");
+ if (w.includes("'")) t.push("Il y a une apostrophe : touche ’.");
+ if (w.includes("-")) t.push("Il y a des tirets : touche -.");
+ if (!t.length) return "";
+ if (acc) t.push(mic ? "Dis la lettre puis l’accent : « e accent aigu »." : "Tape la lettre puis ACCENT, ou appui long.");
+ return t.join(" ");
+}
+function wrongTip(typed, w){
+ const a = norm(typed), b = norm(w);
+ if (bare(a) === bare(b)) return "Toutes les lettres sont justes, il manque juste le bon accent !";
+ if (a.replace(/['-]/g, "") === b.replace(/['-]/g, "")) return "Presque ! Pense à l'apostrophe ou au tiret.";
+ if ([...a].length < [...b].length) return "Il manque une lettre. Écoute bien et réessaie !";
+ if ([...a].length > [...b].length) return "Il y a une lettre en trop. Réessaie !";
+ return "";
+}
+function norm(t){ return t.toLowerCase().replace(/[’`]/g, "'"); }
+async function submit(){
+ if (st.mode !== "play" || !st.typed) return;
+ if (partial) dropFinal = true; partial = "";
+ const [w] = word(), rid = st.rid, ok = () => rid === st.rid;
+ if (norm(st.typed) === norm(w)) {
+  st.mode = "wait"; st.score++; info(); beep(JINGLE.good); bub(pick(U.good), "happy"); flash(w);
+  await wait(450); const gi = Math.random() * S.good.length | 0; await say(S.good[gi], "p-g" + gi); if (ok()) next();
+ } else if (st.tries === 0) {
+  st.tries = 1; beep(JINGLE.bad, "sawtooth", .12); bub(wrongTip(st.typed, w) || pick(U.retry), "sad");
+  st.mode = "wait"; await wait(380); await say(S.retry + " " + w + ".", "p-retry"); if (!ok()) return; st.typed = ""; show("", {cursor:true}); st.mode = "play";
+ } else {
+  st.mode = "wait"; beep(JINGLE.bad, "sawtooth", .12); bub(U.fail, "sad"); show("", {});
+  await wait(380); await say(S.fail, "p-fail");
+  let shown = "";
+  for (const ch of w) { if (!ok()) return; shown += ch; show(shown); await say(L.letters[ch.toLowerCase()] || ch, "l-" + ch.toLowerCase()); await wait(60); }
+  await wait(700); if (ok()) next();
+ }
+}
+async function flash(w){ for (let k = 0; k < 3; k++) { show(w); await wait(160); $("row").style.opacity = .25; await wait(110); $("row").style.opacity = 1; } }
+async function next(){
+ st.i++;
+ if (st.i < PER_ROUND) return ask();
+ st.mode = "end"; info(); const s = st.score;
+ if (s > (prog.best[st.lvl] || 0)) prog.best[st.lvl] = s;
+ save(); info(); show(`${s} SUR ${PER_ROUND}`); beep(JINGLE.end, "square", .11);
+ bub(U.end(s, PER_ROUND), s >= 8 ? "happy" : null);
+ const rid = st.rid; await wait(700); await say(S.score(s, PER_ROUND), "p-s" + s); if (s === PER_ROUND && rid === st.rid) await say(S.perfect, "p-perfect");
+ if (rid !== st.rid) return;
+ if (s >= 8 && st.lvl < L.levels.length - 1) { st.lvl++; save(); info(); setMascot(st.lvl); U.hello = mascot.hello; bub(`Niveau suivant ! ${mascot.name} ${mascot.kind} prend le relais.`, "happy"); }
+ setGo(true);
+}
+function type(ch){
+ if (st.mode !== "play") return;
+ if ([...st.typed].length >= 16) return;
+ st.typed += ch; show(st.typed, {cursor:true});
+ if (!listening) say(L.letters[ch] || ch, "l-" + ch);
+}
+function erase(){ closeAcc(); if (st.mode !== "play" || !st.typed) return; st.typed = [...st.typed].slice(0, -1).join(""); show(st.typed, {cursor:true}); beep([60], "square", .05); }
+/* Accents : une fenêtre propose les variantes de la dernière lettre (ou toutes, si elle n'en a pas) */
+const ALL_ACC = "éèêëàâîïôûùüç";
+function accent(){
+ if (!$("acc").hidden) { closeAcc(); return; }
+ if (st.mode !== "play") { bub(U.accent); return; }
+ const last = [...st.typed].pop(), base = last?.normalize("NFD")[0], set = base && L.accents[base];
+ openAcc(set ? [...set] : [...ALL_ACC], !!set);
+}
+function openAcc(opts, replace){
+ const box = $("acc");
+ box.innerHTML = opts.map(c => `<button class="k${"aeiouy".includes(c.normalize("NFD")[0]) ? " v" : ""}" data-a="${c}" aria-label="${L.letters[c] || c}">${c.toUpperCase()}</button>`).join("") + `<button class="k x" data-x="1" aria-label="Fermer">Fermer</button>`;
+ box.querySelectorAll("[data-a]").forEach(b => tap(b, () => { const c = b.dataset.a, cs = [...st.typed]; if (replace) cs.pop(); st.typed = (cs.join("") + c).slice(0, 16); show(st.typed, {cursor:true}); say(L.letters[c] || c); closeAcc(); }));
+ tap(box.querySelector("[data-x]"), closeAcc);
+ box.hidden = false; bub(U.accPick);
+}
+function closeAcc(){ $("acc").hidden = true; }
+function hint(){
+ if (st.mode !== "play") return; const [w] = word(), wc = [...w], tc = [...st.typed];
+ let k = 0; while (k < tc.length && k < wc.length && norm(tc[k]) === norm(wc[k])) k++;
+ if (k >= wc.length) return;
+ st.typed = wc.slice(0, k + 1).join(""); st.hint = true; show(st.typed, {cursor:true});
+ bub(U.hint); say(L.letters[wc[k].toLowerCase()] || wc[k], "l-" + wc[k].toLowerCase());
+}
+function level(){
+ if (st.mode === "play" || st.mode === "wait") { stopVoice(); }
+ stopMic();
+ st.lvl = (st.lvl + 1) % L.levels.length; st.mode = "idle"; st.rid = 0; save(); info();
+ const lv = L.levels[st.lvl]; show(`NIVEAU ${st.lvl + 1}`); bub(U.level({n:st.lvl + 1, name:lv.name})); setGo(true);
+ say(S.level(st.lvl + 1));
+}
+function go(){ stopVoice(); startRound(); }
+function stars(n){ const b = prog.best[n] || 0, k = b >= 10 ? 3 : b >= 8 ? 2 : b >= 5 ? 1 : 0; return "★".repeat(k) + "<i>" + "★".repeat(3 - k) + "</i>"; }
+function openMenu(){
+ stopMic(); stopVoice(); if (st.mode !== "idle" && st.mode !== "end") { st.mode = "idle"; st.rid = 0; }
+ $("mList").innerHTML = L.levels.map((lv, n) => `<button class="age${n === st.lvl ? " sel" : ""}" data-n="${n}"><b>${lv.age}</b><span>${lv.name}<small>Niveau ${n + 1} · avec ${MASCOTS[n].name}</small></span><em>${stars(n)}</em></button>`).join("");
+ $("mList").querySelectorAll(".age").forEach(b => b.addEventListener("click", () => pickAge(+b.dataset.n)));
+ $("menu").hidden = false; bub("Choisis ton âge, je prépare les mots !");
+ setTimeout(() => $("mList").querySelector(".sel")?.focus(), 50);
+}
+function pickAge(n){
+ first(); $("menu").hidden = true; prog.chosen = 1; st.lvl = n; st.mode = "idle"; save(); info(); setMascot(n); U.hello = mascot.hello; squeak();
+ const lv = L.levels[n]; show(`NIVEAU ${n + 1}`); bub(`${mascot.name} ${mascot.kind} t'accompagne ! ${U.level({n:n + 1, name:lv.name})}`); setGo(true); say(S.level(n + 1));
+}
+function voice(){
+ prog.voice = (prog.voice + 1) % VOICES.length; save(); setVoiceFilter(); $("vname").textContent = "Voix " + VOICES[prog.voice].name.toLowerCase();
+ bub(VOICES[prog.voice].male && !frMale ? "Voix homme ! Ton appareil n'a pas de voix d'homme intégrée : elle est complète au niveau 1 seulement." : U.voice(VOICES[prog.voice].name)); say("Bonjour ! Je suis Épélix.", "p-hello"); setTimeout(warm, 1500); setTimeout(preloadClips, 1500);
+}
+function setGo(on){ $("kGO")?.classList.toggle("pulse", on); }
+
+/* ===== Dictée vocale (lettres dites à voix haute) =====
+   Le micro reste allumé pendant toute la partie (on ne peut le rallumer que sur un toucher).
+   Pendant que la machine parle, ce qu'entend le micro est ignoré. */
+let dict = null, listening = false, partial = "", phraseTainted = false, dropFinal = false, speakingUntil = 0, sayId = 0;
+const speaking = () => performance.now() < speakingUntil;
+const remaining = () => { const w = word()?.[0] || ""; return [...w].slice([...st.typed].length).join(""); };
+/* Deux moteurs : la reconnaissance vocale du navigateur (rapide, lettres en direct) si elle marche ici,
+   sinon la dictée de claude.ai (texte par paquets). */
+let nat = null, natBad = localStorage.getItem("epelix-nosr") === "1";
+const eng = () => (nat && !natBad) ? nat : dict;
+function makeNative(){
+ const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+ let r = null, want = false, on = false, err = ""; const H = {p:[], f:[], s:[]}, emit = (k, x) => H[k].forEach(f => f(x));
+ function mk(){
+  r = new SR(); r.lang = "fr-FR"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = () => { on = true; emit("s", {state:"listening"}); };
+  r.onresult = e => { let interim = "";
+   for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; if (res.isFinal) emit("f", {text:" " + res[0].transcript}); else interim += res[0].transcript; }
+   emit("p", {text:interim}); };
+  r.onerror = e => { err = e.error;
+   if (["not-allowed", "service-not-allowed", "network", "audio-capture", "language-not-supported"].includes(e.error)) {
+    want = false; natBad = true; try { localStorage.setItem("epelix-nosr", "1"); } catch(_) {}
+    bub(dict ? "Le micro rapide ne marche pas ici. Touche encore MICRO, j'utilise l'autre micro." : U.micNo); } };
+  r.onend = () => { on = false; if (want) { try { r.start(); return; } catch(_) {} } emit("s", {state:"idle", reason: err && err !== "no-speech" && err !== "aborted" ? "upstream_error" : "stopped"}); };
+ }
+ return {
+  start(){ want = true; err = ""; mk(); emit("s", {state:"starting"}); try { r.start(); } catch(e) { want = false; return Promise.reject({code:"upstream_error"}); } return Promise.resolve(); },
+  stop(){ want = false; try { r?.stop(); } catch(_) {} return Promise.resolve(); },
+  active: () => want || on,
+  onPartial: f => H.p.push(f), onFinal: f => H.f.push(f), onState: f => H.s.push(f) };
+}
+function attachEngine(d){
+ d.onPartial(({text}) => {
+  if (!text) { partial = ""; preview(); return; }
+  if (!partial) { phraseTainted = speaking() || st.mode !== "play"; phraseT0 = performance.now(); phraseEng = d; }
+  partial = text;
+  if (st.mode !== "play" || speaking()) return;
+  preview(); if (st.mode === "play") bub(`J'entends : « ${mask(text).slice(-50)} »…`); autoCheck();
+ });
+ d.onFinal(({text}) => {
+  const tainted = phraseTainted; partial = ""; phraseTainted = false; phraseEnd = performance.now();
+  if (dropFinal) { dropFinal = false; return; }
+  if (st.mode !== "play" || speaking()) return;
+  addHeard(text, tainted);
+ });
+ d.onState(({state, reason}) => {
+  if (d !== eng()) return;
+  listening = state === "listening" || state === "starting"; micUI();
+  if (state === "idle") { partial = ""; preview(); setTimeout(() => { if (!eng()?.active()) { window.__micFreeze = false; window.__relayout(); } }, 900);
+   const why = {hidden:"Le micro s'est coupé quand tu as quitté l'écran.", rate_limited:"Le micro est occupé ailleurs.", upstream_error:"Le micro a eu un souci.", time_limit:"Le micro s'est reposé."}[reason];
+   if (why && !(d === nat && natBad)) bub(why + " Touche le micro pour reprendre."); }
+ });
+}
+try { nat = makeNative(); } catch(e) { nat = null; }
+if (nat) attachEngine(nat);
+(async () => { try { dict = await window.claude?.use?.("dictation"); } catch(e) { dict = null; }
+ if (dict) attachEngine(dict);
+ micUI(); })();
+micUI();
+/* ===== Reconnaissance des lettres dites : phonétique + alignement sur le mot attendu ===== */
+const LKEYS = {a:["A"],b:["BE"],c:["SE"],d:["DE"],e:["Ø","E"],f:["EF"],g:["JE"],h:["AH","AX"],i:["I"],j:["JI"],k:["KA"],l:["EL"],m:["EM"],n:["EN"],o:["O"],p:["PE"],q:["KY"],r:["ER"],s:["ES"],t:["TE"],u:["Y"],v:["VE"],w:["DUBLØVE","DUBLEVE","VE"],x:["IKS"],y:["IGREK"],z:["ZED"]};
+const VOW = "AEIOUYØ@5&";
+function phon(tok){
+ let t = tok.toLowerCase().replace(/œ/g, "oe").replace(/[^a-zàâäéèêëîïôöùûüç]/g, "");
+ if (!t) return "";
+ if (/^[^aeiouy]?(es|et|ez)$/.test(t)) t = t.replace(/(es|et|ez)$/, "é");
+ if (t.length > 2 && /[aeiouéèêy][stdxzp]$/.test(t) && !/(ss|tt)$/.test(t)) t = t.slice(0, -1);
+ if (t.length > 2 && /[^aeiouy]es$/.test(t)) t = t.slice(0, -2);
+ if (t.length > 2 && /[^aeiouyé]e$/.test(t)) t = t.slice(0, -1);
+ t = t.replace(/ch/g, "H").replace(/ph/g, "F").replace(/th/g, "T").replace(/qu/g, "K").replace(/gu(?=[eiy])/g, "G").replace(/gn/g, "NY")
+  .replace(/(ain|ein|in|im|un|um|yn)(?![aeiouyéèê]|n|m)/g, "5").replace(/(an|am|en|em)(?![aeiouyéèê]|n|m)/g, "@").replace(/(on|om)(?![aeiouyéèê]|n|m)/g, "&")
+  .replace(/eau|au/g, "O").replace(/ou/g, "U").replace(/oi/g, "WA").replace(/eu|oe/g, "Ø").replace(/ai|ei|ay|ey/g, "E")
+  .replace(/[éèêë]/g, "E").replace(/[àâä]/g, "A").replace(/[îï]/g, "I").replace(/[ôö]/g, "O").replace(/[ùûü]/g, "Y")
+  .replace(/c(?=[eiyE])/g, "S").replace(/ç/g, "S").replace(/c/g, "K").replace(/k/g, "K").replace(/g(?=[eiyE])/g, "J").replace(/j/g, "J").replace(/x/g, "KS")
+  .replace(/([aeiouyAEIOUYØ])s(?=[aeiouyAEIOUYØ])/g, "$1Z").replace(/h/g, "").replace(/w/g, "V").replace(/y/g, "I").replace(/u/g, "Y").replace(/e/g, "Ø")
+  .toUpperCase().replace(/(.)\1+/g, "$1");
+ return t;
+}
+function lev(a, b){
+ const m = a.length, n = b.length, d = Array.from({length:m + 1}, (_, i) => [i]);
+ for (let j = 1; j <= n; j++) d[0][j] = j;
+ for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+  const sv = VOW.includes(a[i-1]) && VOW.includes(b[j-1]) ? .6 : 1;
+  d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : sv)); }
+ return d[m][n];
+}
+/* Découpe une chaîne phonétique en lettres ; "want" = lettres attendues (pour départager les sons ambigus) */
+function segLetters(s, want){
+ const N = s.length, MAXL = 24, best = Array.from({length:N + 1}, () => new Array(MAXL + 1).fill(null));
+ best[0][0] = {c:0, l:""};
+ for (let i = 0; i < N; i++) for (let n = 0; n < MAXL; n++) {
+  const cur = best[i][n]; if (!cur) continue;
+  const put = (j, m, c, l) => { if (!best[j][m] || best[j][m].c > c) best[j][m] = {c, l}; };
+  if (s[i] === "|") { put(i + 1, n, cur.c, cur.l); continue; }
+  put(i + 1, n, cur.c + .7, cur.l);
+  for (const L in LKEYS) for (const K of LKEYS[L]) {
+   for (let len = Math.max(1, K.length - 1); len <= K.length + 1 && i + len <= N; len++) {
+    const sub = s.slice(i, i + len); if (sub.includes("|")) break;
+    const d = lev(sub, K) / Math.max(sub.length, K.length); if (d > .5) continue;
+    put(i + len, n + 1, cur.c + d + .35 - (want[n] === L ? .3 : 0), cur.l + L);
+   }
+  }
+ }
+ let r = null; for (let n = 0; n <= MAXL; n++) { const b = best[N][n]; if (b && (!r || b.c < r.c)) r = b; }
+ return r ? r.l : "";
+}
+const STRIPA = c => c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function parseLetters(text, want = ""){
+ let t0 = " " + text.replace(/[’`]/g, "'") + " ";
+ const acr = [];
+ t0 = t0.replace(/\b[A-Z]{2,12}\b/g, m => { acr.push(m.toLowerCase()); return " §" + (acr.length - 1) + " "; });
+ t0 = t0.toLowerCase()
+  .replace(/double[\s-]*(vé|ve|vee|v)(?=[\s.,;!?]|$)/g, " §w ").replace(/(^|\s)(i|y)[\s-]*grec(?=[\s.,;!?]|$)/g, " §y ")
+  .replace(/\bc'est\b|\bs'est\b/g, " c ").replace(/\bj'ai\b/g, " g ").replace(/\bt'es\b/g, " t ").replace(/\bl'/g, " ")
+  .replace(/[.,;:!?«»"()]/g, " ").replace(/(\S)-(\S)/g, "$1 $2");
+ const toks = t0.split(/\s+/).filter(Boolean);
+ const A1 = {e:"é"}, A2 = {e:"è",a:"à",u:"ù"}, A3 = {e:"ê",a:"â",i:"î",o:"ô",u:"û"}, A4 = {e:"ë",i:"ï",u:"ü"}, A5 = {c:"ç"};
+ const ACC = {aigu:A1,"aigüe":A1,"aiguë":A1,aigue:A1,grave:A2,circonflexe:A3,circonflex:A3,chapeau:A3,"tréma":A4,trema:A4,"cédille":A5,"cédile":A5,"sédille":A5,cedille:A5};
+ const wantPlain = [...want].map(STRIPA).join("");
+ let out = "", seg = [];
+ const flush = () => { if (!seg.length) return; out += segLetters(seg.join("|"), wantPlain.slice(out.length)); seg = []; };
+ for (let i = 0; i < toks.length; i++) {
+  const t = toks[i].replace(/'$/, ""), n = toks[i + 1];
+  if (t === "accent" || ACC[t]) {
+   flush(); const kind = t === "accent" ? n : t; if (t === "accent") i++;
+   if (!out) continue; const last = out.slice(-1); out = out.slice(0, -1) + (ACC[kind]?.[last] || last); continue;
+  }
+  if (t[0] === "§") { flush(); out += /^§\d/.test(t) ? acr[+t.slice(1)].replace(/[^a-z]/g, "") : t.slice(1); continue; }
+  if (/^[àâäéèêëîïôöùûüç]$/.test(t)) { flush(); out += t; continue; }
+  if (t === "apostrophe" || t === "tiret" || t === "trait") { flush(); out += t === "apostrophe" ? "'" : "-"; continue; }
+  if (L.heard[t] && L.heard[t].length === 1 && LKEYS[L.heard[t]]) seg.push(LKEYS[L.heard[t]][0]);
+  else if (/^[a-z]$/.test(t)) seg.push(LKEYS[t][0]);
+  else { const p = phon(t); if (p && p.length < 5) seg.push(p); }
+ }
+ flush();
+ /* accents oubliés à l'oral : si le mot attendu a un accent à cette place et que l'enfant a dit la lettre sans accent, on garde la lettre simple (l'enfant devra l'ajouter) */
+ return out;
+}
+
+/* Phrase commencée pendant que la machine parlait : on garde seulement la fin (après le dernier « vrai » mot) */
+/* Ne jamais montrer le mot à épeler dans la bulle (le micro peut l'avoir entendu en entier, ou entendu la machine) */
+function mask(text){
+ const w = bare(norm(word()?.[0] || "")).replace(/[^a-z]/g, "");
+ const out = text.trim().split(/\s+/).map(tk => { const k = bare(tk.toLowerCase()).replace(/[^a-z]/g, "");
+  return w.length >= 2 && k.length >= 2 && (k === w || (k.length >= 3 && w.includes(k) && k.length >= w.length - 2)) ? "•".repeat(Math.min(6, k.length)) : tk; }).join(" ");
+ return out;
+}
+let saidWord = false, wholeOK = null, phraseT0 = 0, phraseEnd = 0, phraseEng = null;
+/* Le micro écrit parfois le mot entier quand on épelle vite. On l'accepte si la phrase a duré assez longtemps pour
+   avoir épelé chaque lettre (~0,17 s par lettre), ou si le micro ne donne pas d'horaire fiable (dictée par paquets). */
+function spelledLongEnough(w){
+ if (phraseEng !== nat || !phraseT0) return true;
+ const end = partial ? performance.now() : (phraseEnd || performance.now());
+ return end - phraseT0 >= 170 * w.length;
+}
+function clean(text, tainted){
+ const w = bare(norm(word()?.[0] || "")).replace(/[^a-z]/g, "");
+ saidWord = false;
+ if (w.length >= 3) text = text.split(/\s+/).filter(tk => { const k = bare(tk.toLowerCase()).replace(/[^a-z]/g, "");
+  if (k === w && !/^[A-Z]{2,}[.!?,]*$/.test(tk)) {
+   if (spelledLongEnough(w)) { wholeOK = [...bare(tk.toLowerCase()) === tk.toLowerCase() ? k : tk.toLowerCase().replace(/[^a-zàâäéèêëîïôöùûüç]/g, "")]; return false; }
+   saidWord = true; return false; } return true; }).join(" ");
+ if (wholeOK) { text = wholeOK.join(" ") + " " + text; wholeOK = null; }
+ if (!tainted) return text;
+ const toks = text.split(/\s+/).filter(Boolean); let k = -1;
+ toks.forEach((tk, i) => { const t = tk.toLowerCase().replace(/[.,;:!?«»"()]/g, ""); if (!L.heard[t] && !/^(accent|aigu|grave|circonflexe|chapeau|tréma|cédille|double|grec)$/.test(t) && phon(t).length >= 4) k = i; });
+ return toks.slice(k + 1).join(" ");
+}
+function autoCheck(){
+ const [w] = word(), got = parseLetters(clean(partial, phraseTainted), remaining());
+ if (got && norm(st.typed + got) === norm(w)) { st.typed += got; partial = ""; dropFinal = true; const rid = st.rid; vshow(st.typed, () => { if (rid === st.rid) submit(); }); }
+}
+function addHeard(text, tainted){
+ if (st.mode !== "play") return;
+ const low = text.toLowerCase(), [w] = word();
+ const got = parseLetters(clean(text, tainted), remaining());
+ st.typed = (st.typed + got).slice(0, 16);
+ vshow(st.typed);
+ if (/\b(entrée|valider|valide|fini|terminé|efface|effacer)\b/.test(low)) {
+  if (/effac/.test(low)) { st.typed = ""; show("", {cursor:true}); bub("J'efface tout. Recommence !"); return; }
+  submit(); return; }
+ if (saidWord && !got) { bub(`Tu as dit le mot entier ! Épelle-le lettre par lettre, en séparant bien chaque lettre.`); return; }
+ bub(got ? `J'ai entendu « ${mask(text).slice(0, 50)} » : ${got.toUpperCase()}` : `J'ai entendu « ${mask(text).slice(0, 50)} », mais pas de lettre. Dis-les une par une.`);
+ if ([...st.typed].length >= [...w].length) { const rid = st.rid, n = st.typed; vshow(st.typed, () => setTimeout(() => { if (rid === st.rid && st.mode === "play" && st.typed === n && !partial) submit(); }, 350)); }
+}
+function preview(){ if (st.mode === "play") vshow(st.typed + (partial && !speaking() ? parseLetters(clean(partial, phraseTainted), remaining()) : "")); }
+let micMode = "";
+function mic(){
+ const d = eng();
+ if (!d) { bub(U.micNo); return; }
+ if (d.active()) { stopMic(); bub("Micro coupé. Tu peux taper les lettres."); return; }
+ window.__micFreeze = true;
+ d.start().then(() => bub(st.mode === "play" ? U.mic : U.mic + " Touche GO pour commencer !")).catch(e => { const c = e?.code || e?.message || e; $("pom").classList.remove("listen");
+  if (c === "stopped") return;
+  bub(c === "not_granted" ? "Le micro est refusé. Tu peux l'autoriser dans les réglages, ou taper les lettres." : `Le micro n'a pas démarré (${String(c).slice(0, 40)}). Réessaie !`); });
+ $("pom").classList.add("listen");
+}
+/* Les lettres dites arrivent par paquets : on les fait apparaître une à une, avec un petit « tic » */
+let lastShown = "";
+function vshow(text, then){
+ if (st.mode !== "play") return;
+ const grew = [...text].length > [...lastShown].length;
+ show(text, {cursor:true}); if (grew) beep([79], "triangle", .04);
+ then?.();
+}
+function stopMic(){ const d = eng(); if (d && d.active()) d.stop().catch(()=>{}); partial = ""; $("pom").classList.remove("listen"); }
+window.__epelix = {get st(){ return st; }, word: () => word(), speaking, eng: () => eng() === nat ? "nat" : eng() ? "dict" : "none"};
+function micUI(){ const k = $("kMIC"); if (!k) return; k.classList.toggle("on", listening); k.classList.toggle("off", !eng()); if (!listening) $("pom").classList.remove("listen"); }
+
+/* ===== Clavier ===== */
+const IC = {
+ go:'<b>GO</b>',
+ rep:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></svg>',
+ hint:'<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+ acc:'<b>é</b>',
+ mic:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+ lvl:'<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>'
+};
+const FN = [["GO","go","GO",go,"go"],["REP",IC.rep,"RÉPÈTE",repeat],["HINT",IC.hint,"INDICE",hint],["ACC",IC.acc,"ACCENT",accent],["MIC",IC.mic,"MICRO",mic],["LVL",IC.lvl,"NIVEAU",openMenu]];
+$("fn").innerHTML = FN.map(([id, ic, lab, , cls]) => `<button class="k f ${cls || "r"}" id="k${id}" aria-label="${lab}">${id === "GO" ? IC.go : ic + lab}</button>`).join("");
+FN.forEach(([id, , , fn]) => tap($("k" + id), fn));
+const ROWS = ["abcdefghij", "klmnopqrst", "uvwxyz'-"];
+ROWS.forEach((r, i) => {
+ const el = $("r" + (i + 1));
+ el.innerHTML = [...r].map(c => `<button class="k${"aeiouy".includes(c) ? " v" : ""}" data-c="${c}" aria-label="${c}">${c === "'" ? "’" : c.toUpperCase()}</button>`).join("")
+  + (i === 2 ? `<button class="k r" id="kDEL" aria-label="Effacer"><svg viewBox="0 0 24 24"><path d="M20 6H9l-6 6 6 6h11z"/><path d="M12 10l4 4M16 10l-4 4"/></svg></button><button class="k r" id="kENT" aria-label="Entrée"><svg viewBox="0 0 24 24"><path d="M19 5v6a3 3 0 0 1-3 3H6"/><path d="M10 10l-4 4 4 4"/></svg></button>` : "");
+});
+document.querySelectorAll("[data-c]").forEach(b => {
+ tap(b, () => { closeAcc(); type(b.dataset.c); });
+ const set = L.accents[b.dataset.c]; if (!set) return;
+ /* appui long sur une voyelle (ou C) : choix de l'accent, comme sur un téléphone */
+ let lp; b.addEventListener("pointerdown", () => { clearTimeout(lp); lp = setTimeout(() => { if (st.mode === "play") openAcc([...set], true); }, 450); });
+ for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => clearTimeout(lp));
+});
+tap($("kDEL"), erase); tap($("kENT"), submit); tap($("grill"), voice);
+/* ===== Mascottes : une par tranche d'âge, de plus en plus « grande » ===== */
+const EYES = (lx, rx, y, rx2 = 7.5, ry = 9) => `<g class="eye"><ellipse cx="${lx}" cy="${y}" rx="${rx2}" ry="${ry}" fill="#2a1d1d"/><circle cx="${lx + 2.5}" cy="${y - 3.5}" r="3" fill="#fff"/><circle cx="${lx - 2}" cy="${y + 3.5}" r="1.4" fill="#fff"/></g><g class="eye"><ellipse cx="${rx}" cy="${y}" rx="${rx2}" ry="${ry}" fill="#2a1d1d"/><circle cx="${rx + 2.5}" cy="${y - 3.5}" r="3" fill="#fff"/><circle cx="${rx - 2}" cy="${y + 3.5}" r="1.4" fill="#fff"/></g>`;
+const HAP = (lx, rx, y, c = "#2a1d1d") => `<g class="hap" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round"><path d="M${lx - 8} ${y + 2}q8-10 16 0"/><path d="M${rx - 8} ${y + 2}q8-10 16 0"/></g>`;
+const SAD = (lx, rx, y, c = "#2a1d1d") => `<g class="sadb" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"><path d="M${lx - 8} ${y - 13}l13 4"/><path d="M${rx + 8} ${y - 13}l-13 4"/></g><path class="tear" d="M${lx - 4} ${y + 11}q-3 6 0 8q3-2 0-8z" fill="#7cc8ff"/>`;
+const MOUTH = (x, y, c = "#b8324f") => `<ellipse id="mouth" cx="${x}" cy="${y}" rx="4" ry="0.1" fill="${c}"/>`;
+const MASCOTS = [
+ { name: "Pompon", kind: "le hamster", pitch: 2, svg: `<defs><radialGradient id="fur" cx=".42" cy=".35" r=".75"><stop offset="0" stop-color="#ffe0bf"/><stop offset=".6" stop-color="#ffc48f"/><stop offset="1" stop-color="#f0a870"/></radialGradient></defs>
+    <g class="ear"><ellipse cx="30" cy="34" rx="15" ry="16" fill="#f3b48c"/><ellipse cx="30" cy="36" rx="8.5" ry="9.5" fill="#ff9fb4"/></g>
+    <g class="ear"><ellipse cx="90" cy="34" rx="15" ry="16" fill="#f3b48c"/><ellipse cx="90" cy="36" rx="8.5" ry="9.5" fill="#ff9fb4"/></g>
+    <ellipse cx="60" cy="74" rx="46" ry="42" fill="url(#fur)"/>
+    <path d="M20 84c4 22 22 32 40 32s36-10 40-32c-10 8-24 11-40 11s-30-3-40-11z" fill="#fff4e6"/>
+    <ellipse cx="60" cy="40" rx="9" ry="6" fill="#fff4e6" opacity=".8"/>
+    <g class="eye"><ellipse cx="42" cy="68" rx="7.5" ry="9" fill="#2a1d1d"/><circle cx="44.5" cy="64.5" r="3" fill="#fff"/><circle cx="40" cy="71.5" r="1.4" fill="#fff"/></g>
+    <g class="eye"><ellipse cx="78" cy="68" rx="7.5" ry="9" fill="#2a1d1d"/><circle cx="80.5" cy="64.5" r="3" fill="#fff"/><circle cx="76" cy="71.5" r="1.4" fill="#fff"/></g>
+    <g class="hap" fill="none" stroke="#2a1d1d" stroke-width="3.4" stroke-linecap="round"><path d="M34 70q8-10 16 0"/><path d="M70 70q8-10 16 0"/></g>
+    <g class="sadb" fill="none" stroke="#2a1d1d" stroke-width="2.4" stroke-linecap="round"><path d="M34 55l13 4"/><path d="M86 55l-13 4"/></g>
+    <ellipse cx="29" cy="81" rx="7.5" ry="4.5" fill="#ff8fa8" opacity=".75"/><ellipse cx="91" cy="81" rx="7.5" ry="4.5" fill="#ff8fa8" opacity=".75"/>
+    <ellipse cx="60" cy="76" rx="3.2" ry="2.3" fill="#e0607a"/>
+    <path d="M53 81q3.5 4 7 0q3.5 4 7 0" fill="none" stroke="#2a1d1d" stroke-width="2" stroke-linecap="round"/>
+    <ellipse id="mouth" cx="60" cy="85" rx="4" ry="0.1" fill="#b8324f"/>
+    <path class="tear" d="M38 79q-3 6 0 8q3-2 0-8z" fill="#7cc8ff"/>
+    <g fill="#f3b48c"><ellipse cx="44" cy="112" rx="9" ry="6"/><ellipse cx="76" cy="112" rx="9" ry="6"/></g>`,
+   hello: "Coucou ! Moi c'est Pompon. Choisis une voix sur le haut-parleur, puis GO !",
+   taps: ["Hihi, ça chatouille !", "Je crois en toi !", "On épelle ensemble ?", "Tu es super fort !", "Miam, j'ai faim de mots !", "Coucou toi !", "Allez, encore un mot !", "Je suis Pompon, ton copain !", "Bravo, continue comme ça !", "Hop hop hop !"] },
+ { name: "Pilou", kind: "le renard", pitch: 1.7, svg:
+   `<g class="ear"><path d="M22 50 L30 10 L52 38Z" fill="#ff7a2e"/><path d="M29 38 L32 20 L44 36Z" fill="#3a2318"/></g><g class="ear"><path d="M98 50 L90 10 L68 38Z" fill="#ff7a2e"/><path d="M91 38 L88 20 L76 36Z" fill="#3a2318"/></g>
+    <ellipse cx="60" cy="72" rx="46" ry="40" fill="#ff8a3d"/><path d="M14 78c8 22 26 34 46 34s38-12 46-34c-12 10-26 4-34 0-6 8-18 8-24 0-8 4-22 10-34 0z" fill="#fff6ea"/>
+    ${EYES(42, 78, 64, 6.5, 8)}${HAP(42, 78, 64)}${SAD(42, 78, 64)}
+    <ellipse cx="29" cy="78" rx="6" ry="3.5" fill="#ff8fa8" opacity=".7"/><ellipse cx="91" cy="78" rx="6" ry="3.5" fill="#ff8fa8" opacity=".7"/>
+    <ellipse cx="60" cy="80" rx="5" ry="3.6" fill="#2a1d1d"/><path d="M54 86q6 5 12 0" fill="none" stroke="#2a1d1d" stroke-width="2" stroke-linecap="round"/>${MOUTH(60, 90)}
+    <path d="M40 104q-6 10 4 12h32q10-2 4-12z" fill="#ff8a3d"/><path d="M30 46q30-14 60 0" fill="none" stroke="#e8661c" stroke-width="3" stroke-linecap="round" opacity=".5"/>`,
+   hello: "Salut ! Moi c'est Pilou le renard. Choisis ta voix sur le haut-parleur, puis GO !",
+   taps: ["Hé, c'est moi Pilou !", "On part à l'aventure des mots ?", "Rusé comme un renard, toi !", "Je flaire un bon score !", "Allez, on fonce !", "Tu épelles mieux que moi !", "Ma queue frétille de joie !", "Encore un mot, champion !"] },
+ { name: "Gribouille", kind: "la chouette", pitch: 1.45, svg:
+   `<g class="ear"><path d="M24 40 L20 14 L42 30Z" fill="#7a5bd6"/></g><g class="ear"><path d="M96 40 L100 14 L78 30Z" fill="#7a5bd6"/></g>
+    <ellipse cx="60" cy="72" rx="44" ry="44" fill="#8f6ef0"/><ellipse cx="60" cy="86" rx="28" ry="26" fill="#ece4ff"/>
+    <g fill="none" stroke="#b9a5f5" stroke-width="2.4" stroke-linecap="round"><path d="M50 84l4 4 4-4"/><path d="M62 84l4 4 4-4"/><path d="M56 96l4 4 4-4"/></g>
+    <circle cx="42" cy="60" r="15" fill="#fff"/><circle cx="78" cy="60" r="15" fill="#fff"/>
+    ${EYES(42, 78, 60, 7, 8)}${HAP(42, 78, 60)}${SAD(42, 78, 62)}
+    <g fill="none" stroke="#2a2f5c" stroke-width="3"><circle cx="42" cy="60" r="16"/><circle cx="78" cy="60" r="16"/><path d="M58 58q2-3 4 0"/></g>
+    <path d="M54 74 L66 74 L60 84Z" fill="#ffb02e"/>${MOUTH(60, 80, "#b86a00")}
+    <g fill="#ffb02e"><ellipse cx="46" cy="114" rx="8" ry="4"/><ellipse cx="74" cy="114" rx="8" ry="4"/></g>`,
+   hello: "Bonjour ! Je suis Gribouille la chouette. Choisis ta voix sur le haut-parleur, puis GO !",
+   taps: ["Hou hou ! Bien vu !", "Je lis tous les dictionnaires, la nuit.", "Un mot à la fois, c'est la méthode.", "Mes lunettes voient tout !", "Tu deviens un vrai expert.", "Astuce : écoute bien la fin du mot.", "Impressionnant, vraiment !"] },
+ { name: "Zap", kind: "le robot", pitch: 1.1, svg:
+   `<g class="ear"><line x1="60" y1="26" x2="60" y2="10" stroke="#9aa6c8" stroke-width="3"/><circle cx="60" cy="9" r="5" fill="#ff5a5a"/></g>
+    <rect x="14" y="26" width="92" height="76" rx="22" fill="#3fc6d6"/><rect x="14" y="26" width="92" height="76" rx="22" fill="none" stroke="#2a9aaa" stroke-width="3"/>
+    <circle cx="10" cy="64" r="7" fill="#9aa6c8"/><circle cx="110" cy="64" r="7" fill="#9aa6c8"/>
+    <rect x="24" y="38" width="72" height="50" rx="12" fill="#14233f"/>
+    <g class="eye"><rect x="36" y="50" width="12" height="16" rx="5" fill="#7dffe6"/></g><g class="eye"><rect x="72" y="50" width="12" height="16" rx="5" fill="#7dffe6"/></g>
+    ${HAP(42, 78, 60, "#7dffe6")}<g class="sadb" fill="none" stroke="#7dffe6" stroke-width="2.4" stroke-linecap="round"><path d="M34 46l12 4"/><path d="M86 46l-12 4"/></g><path class="tear" d="M38 70q-3 6 0 8q3-2 0-8z" fill="#7cc8ff"/>
+    <path d="M52 76q8 5 16 0" fill="none" stroke="#7dffe6" stroke-width="2.4" stroke-linecap="round"/>${MOUTH(60, 80, "#7dffe6")}
+    <g fill="#9aa6c8"><rect x="34" y="102" width="14" height="12" rx="4"/><rect x="72" y="102" width="14" height="12" rx="4"/></g>`,
+   hello: "Bip ! Ici Zap, robot correcteur. Choisis ta voix sur le haut-parleur, puis GO.",
+   taps: ["Bip boup ! Orthographe détectée.", "Analyse en cours… tu es très fort.", "Mes circuits adorent ce mot.", "Zéro faute ? Mission possible.", "Chargement du prochain défi…", "Système : moral au maximum !"] },
+ { name: "Kaï", kind: "le dragon", pitch: .95, svg:
+   `<g class="ear"><path d="M34 34 L26 6 L48 28Z" fill="#f2e3b3"/></g><g class="ear"><path d="M86 34 L94 6 L72 28Z" fill="#f2e3b3"/></g>
+    <ellipse cx="60" cy="70" rx="44" ry="40" fill="#3cbf7a"/><ellipse cx="60" cy="88" rx="26" ry="18" fill="#a8eec4"/>
+    <path d="M18 54q42-42 84 0" fill="none" stroke="#2a2f5c" stroke-width="6" stroke-linecap="round"/><rect x="8" y="52" width="16" height="26" rx="7" fill="#2a2f5c"/><rect x="96" y="52" width="16" height="26" rx="7" fill="#2a2f5c"/><rect x="11" y="56" width="5" height="18" rx="2.5" fill="#ff5a5a"/><rect x="104" y="56" width="5" height="18" rx="2.5" fill="#ff5a5a"/>
+    <g class="eye"><ellipse cx="44" cy="64" rx="7" ry="7" fill="#2a1d1d"/><circle cx="46" cy="62" r="2.4" fill="#fff"/><path d="M36 60h16" stroke="#3cbf7a" stroke-width="6"/></g>
+    <g class="eye"><ellipse cx="76" cy="64" rx="7" ry="7" fill="#2a1d1d"/><circle cx="78" cy="62" r="2.4" fill="#fff"/><path d="M68 60h16" stroke="#3cbf7a" stroke-width="6"/></g>
+    ${HAP(44, 76, 64)}${SAD(44, 76, 66)}
+    <g fill="#1f7a4c"><circle cx="54" cy="80" r="1.8"/><circle cx="66" cy="80" r="1.8"/></g>
+    <path d="M52 90q10 4 18-3" fill="none" stroke="#1f5e3b" stroke-width="2.4" stroke-linecap="round"/>${MOUTH(60, 93, "#1f5e3b")}`,
+   hello: "Yo ! Moi c'est Kaï. Choisis ta voix sur le haut-parleur, et GO.",
+   taps: ["Tranquille, tu gères.", "Même les dragons font des fautes. Pas toi.", "Ce mot était chaud. Bien joué.", "Niveau légende en approche.", "Respect.", "On monte le volume ?"] }
+];
+let mascot = MASCOTS[0];
+function setMascot(n){
+ mascot = MASCOTS[Math.min(n, MASCOTS.length - 1)];
+ const p = $("pom"); p.innerHTML = mascot.svg; p.setAttribute("aria-label", `${mascot.name} ${mascot.kind}`);
+}
+
+/* Mascotte : petits cris et phrases avec sa propre voix */
+let pomLast = -1;
+function squeak(){
+ if (!ac) return; const t = ac.currentTime + .01, n = 2 + (Math.random() * 2 | 0), base = mascot.pitch * 480;
+ for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), vg = ac.createGain(), t0 = t + i * .11, f = base + Math.random() * base * .5;
+  o.type = "sine"; o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 1.7, t0 + .08);
+  v.frequency.value = 28; vg.gain.value = 40; v.connect(vg); vg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.18, t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + .09);
+  o.connect(g); g.connect(ac.destination); o.start(t0); v.start(t0); o.stop(t0 + .1); v.stop(t0 + .1); }
+}
+/* la mascotte parle avec la voix choisie (homme ou femme), plus ou moins aiguë selon son âge */
+function nativeVoice(){ return VOICES[prog.voice].male ? (frMale || frVoice) : (frClaire || frVoice); }
+function pomSay(text){
+ if (!self.speechSynthesis) return;
+ stopVoice(); sayId++; speakingUntil = performance.now() + 4000; setTimeout(() => pomSpeak(text), 80);
+}
+function pomSpeak(text){
+ const male = VOICES[prog.voice].male, vo = nativeVoice();
+ const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; if (vo) u.voice = vo;
+ u.pitch = Math.min(2, mascot.pitch * (male ? .9 : 1)); u.rate = mascot.pitch > 1.5 ? 1.12 : 1.02;
+ const m = $("mouth"); clearInterval(mouthT); mouthT = setInterval(() => m.setAttribute("ry", (Math.random() * 4).toFixed(1)), 90);
+ u.onend = u.onerror = () => { clearInterval(mouthT); m.setAttribute("ry", ".1"); }; speechSynthesis.speak(u);
+}
+tap($("pom"), () => {
+ const T = mascot.taps; let i; do i = Math.random() * T.length | 0; while (i === pomLast && T.length > 1); pomLast = i;
+ bub(T[i], "happy"); squeak(); if (st.mode !== "wait") setTimeout(() => pomSay(T[i]), 380); /* pendant une correction, il réagit sans couper la machine */
+});
+function tap(el, fn){
+ el.addEventListener("pointerdown", e => { e.preventDefault(); first(); el.classList.add("dn"); navigator.vibrate?.(8); fn(); });
+ const up = () => el.classList.remove("dn"); el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up); el.addEventListener("pointercancel", up);
+ el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); first(); fn(); } });
+}
+let booted = false;
+function first(){ initAudio(); if (!booted) { booted = true; setTimeout(warm, 2500); preloadClips(); } }
+addEventListener("keydown", e => {
+ if (e.metaKey || e.ctrlKey || e.altKey || !$("menu").hidden) return; first();
+ const k = e.key.toLowerCase();
+ if (k === "enter") { e.preventDefault(); st.mode === "play" ? submit() : (st.mode === "idle" || st.mode === "end") && go(); }
+ else if (k === "backspace") { e.preventDefault(); erase(); }
+ else if (/^[a-zàâäéèêëîïôöùûüç'\-]$/.test(k)) type(k);
+});
+
+/* ===== Démarrage ===== */
+$("vname").textContent = "Voix " + VOICES[prog.voice].name.toLowerCase();
+setMascot(st.lvl); U.hello = mascot.hello;
+show("BONJOUR"); info(); setGo(true); bub(U.hello);
+if (!prog.chosen) openMenu();
+addEventListener("keydown", e => { if (e.key === "Escape") closeAcc(); if (e.key === "Escape" && !$("menu").hidden) { $("menu").hidden = true; bub(U.hello); } });
+}
+</script>
+</body>
+</html>
